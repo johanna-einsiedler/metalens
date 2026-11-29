@@ -274,7 +274,8 @@ opens it in the claims document, where every field is editable.
 A joint review step may say what it asks of each side: `"asks": {"tables": ["target_regressors",
 "se_type"]}` (keys are extract steps of `over`, values entry fields of their preset). A side with
 `asks` shows, under each table, only those fields — one line per column, the target regressor picked
-from the column's coefficient rows and marked in the table — instead of the column's whole
+from the column's coefficient rows and marked in the table (a select for each, when a column is about
+several; "＋ another…" adds one) — instead of the column's whole
 specification; a side without it shows every field. On the claims side the asked fields are
 edited in place under the table (a child, such as the results, as an editable table whose rows
 citing the table are marked). `asks` is display: it does not change the workflow's contract. The

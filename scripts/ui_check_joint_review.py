@@ -2,8 +2,8 @@
 """Browser check of the joint per-paper review of a workflow over linked datasets (econ: tables and
 claims): one sidebar entry per paper; each table on one card — its panels stacked, every cell
 editable and saved to its own column, one verdict for the whole table; under it only what the
-workflow's review asks (econ: the target regressor, marked in the table and picked per column, and
-the SE type — no specification); the claims citing the table under it, their asked fields editable
+workflow's review asks (econ: the target regressor, marked in the table and picked per column — each of
+them, when a column is about several — and the SE type — no specification); the claims citing the table under it, their asked fields editable
 in place (the results as a table, the rows citing this table marked and checked), each with its own verdict; the claims citing no table on a pill of their own; the joint
 review queue counting a paper's tables and claims together.
 
@@ -103,6 +103,38 @@ def main() -> int:
         r = next(x for x in recs(seed["tables_doc"]) if x["id"] == rid_a1)
         tr0 = (r["field_values"].get("target_regressors") or [{}])[0]
         check(tr0.get("name") == "In-kind grant" and tr0.get("row_index") == 2, f"picking the target saves its name and row: {tr0}")
+        # a column about several coefficients (a treatment and its interaction): "＋ another…", the select's last
+        # option, opens one more select over the rows that are no target yet; each target then has a select of
+        # its own, where it is changed or taken out
+        def targets_a1():
+            r = next(x for x in recs(seed["tables_doc"]) if x["id"] == rid_a1)
+            return [t.get("name") for t in r["field_values"].get("target_regressors") or []]
+
+        def line_a1():
+            return page.locator(".tcard .tc-asktab tbody tr", has_text="Panel A").first
+
+        def picked(sel):
+            return sel.evaluate("el => el.options[el.selectedIndex].textContent")
+
+        line_a1().locator("select.tc-target").select_option(label="＋ another…")
+        more = line_a1().locator("select.tc-tgnew")
+        left = [t for t in more.locator("option").all_inner_texts() if not t.startswith("—")]
+        check(more.is_visible() and bool(left) and "In-kind grant" not in left and picked(line_a1().locator("select.tc-target")) == "In-kind grant" and targets_a1() == ["In-kind grant"],
+              f"＋ another… opens a select of the rows that are no target yet; the first select is back on its own, nothing saved: {left}")
+        more.select_option(label=left[0])
+        page.wait_for_timeout(1200)
+        sels = line_a1().locator("select.tc-target")
+        check(targets_a1() == ["In-kind grant", left[0]] and sels.count() == 2 and [picked(s) for s in sels.all()] == ["In-kind grant", left[0]],
+              f"a second target is saved after the first and has a select of its own: {targets_a1()}")
+        check(left[0] not in sels.nth(0).locator("option").all_inner_texts() and "In-kind grant" not in sels.nth(1).locator("option").all_inner_texts(),
+              "a row that is a target already is offered by its own select only")
+        if len(left) > 1:                                    # a third coefficient row: the second target changed in its place
+            sels.nth(1).select_option(label=left[1])
+            page.wait_for_timeout(1200)
+            check(targets_a1() == ["In-kind grant", left[1]], f"the second target is changed in its own select, the first untouched: {targets_a1()}")
+        line_a1().locator("select.tc-target").nth(1).select_option(label="— remove —")
+        page.wait_for_timeout(1200)
+        check(targets_a1() == ["In-kind grant"] and line_a1().locator("select.tc-target").count() == 1, f"the second target is taken out in its own select; the first stays: {targets_a1()}")
         card = page.locator(".tcard")
         row = card.locator(".tc-asktab tbody tr", has_text="Panel A").first
         row.locator(".rv-selwrap select").first.select_option("robust")
