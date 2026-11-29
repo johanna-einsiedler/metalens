@@ -69,8 +69,16 @@ def main() -> int:
         check(heads.count() == 3, f"one column per entry of the table ({heads.count()}; the other table's column is not among them)")
         check(sheet.locator("thead tr.sh-hdr").count() == 1 and "Low-wage" in sheet.locator("thead tr.sh-hdr").inner_text(), "a second heading row carries each column's outcome")
         long_th = sheet.locator("thead tr.sh-hdr th").nth(3)
-        check("High school" in (long_th.get_attribute("title") or "") and long_th.locator(".sh-colname[data-col=header]").count() == 1 and long_th.bounding_box()["height"] < 60,
-              "a sentence written as the outcome is shown whole in its tooltip, clamped in the heading, and typed there to correct it")
+        long_txt = long_th.locator(".sh-colname[data-col=header]")
+        check("High school" in (long_th.get_attribute("title") or "") and long_txt.count() == 1 and long_th.bounding_box()["height"] < 60,
+              "a sentence written as the outcome is shown whole in its tooltip, two lines of it in the heading, and typed there to correct it")
+        # the rest of the sentence is reached by scrolling the heading (the wheel over it), as a long note is
+        whole = long_txt.evaluate("el => el.textContent.trim() === el.closest('th').title.trim() && el.scrollHeight > el.clientHeight + 1")
+        long_txt.hover(); page.mouse.wheel(0, 2000); page.wait_for_timeout(300)
+        end_seen = long_txt.evaluate("""el => { const t = el.lastChild, r = document.createRange(); r.setStart(t, Math.max(0, t.length - 4)); r.setEnd(t, t.length);
+            const a = r.getBoundingClientRect(), b = el.getBoundingClientRect(); return el.scrollTop > 0 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }""")
+        long_txt.evaluate("el => { el.scrollTop = 0; }")
+        check(whole and end_seen, "the heading holds the whole sentence and scrolls to its end")
         labels = [t.strip() for t in sheet.locator("tbody td.sh-lab").all_inner_texts()]
         print("       rows:", labels)
         check(labels[0] == "Import Competition" and labels[1] == "se", "the se row sits under its coefficient without a label of its own (its type in small print)")

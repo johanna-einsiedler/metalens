@@ -8,6 +8,18 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The outcome under a column's name can be read to its end
+
+- In a table's sheet, the outcome under each column's name (the lighter line) was clamped to two lines with
+  the rest hidden: no "…" marked the cut in the editable heading, and nothing scrolled, so a longer outcome
+  ended with its second line ("Log monthly purchases" for "Log monthly purchases per customer") and a
+  sentence written there (a balance table's "each row is a separate regression …") could be read whole only
+  in the tooltip. The heading still shows two lines, so the table keeps its place, but it now scrolls to the
+  rest, by the wheel, by selecting, or with the caret, as a long note or a column's controls do; a thin bar
+  beside it says there is more. A long name with nowhere to break wraps instead of being cut at the side.
+- Read-only (a pipeline's run, the owner looking at one coder's coding), the outcome was cut to 40
+  characters; it is now whole in the same two-line scrolling heading.
+
 ### A table's note is saved when it is written, not only with the verdict
 
 - The note box under a table ("note — why flagged, what is off, a table that is no regression table") was read

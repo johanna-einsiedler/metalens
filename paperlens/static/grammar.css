@@ -618,7 +618,12 @@ tr.stg-group.dropped td { color: var(--text-muted); text-decoration: line-throug
 .rnav-tab .jc-n { font-size: 10.5px; color: var(--text-muted); margin-left: 5px; }
 .sh-t thead th .sh-colname { display: inline-block; min-width: 1.5em; }
 .sh-t thead tr.sh-printed th { font-weight: 600; font-size: 11.5px; color: var(--text); white-space: normal; max-width: 120px; }
-.sh-t thead th .sh-hdrtxt { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 140px; }
+/* a column's outcome under its name: two lines of it at a time, the rest reached by scrolling or selecting,
+   as a long note is — clamped, it ended with its second line, unmarked. The thin bar says there is more. */
+.sh-t thead th .sh-hdrtxt { white-space: normal; overflow-wrap: break-word; display: block; line-height: 1.5; max-height: 3em; overflow: hidden auto; max-width: 140px; }
+.sh-t thead th .sh-hdrtxt::-webkit-scrollbar { width: 4px; }
+.sh-t thead th .sh-hdrtxt::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 2px; }
+@supports not selector(::-webkit-scrollbar) { .sh-t thead th .sh-hdrtxt { scrollbar-width: thin; } }
 /* a row's tools sit in the flow with their space kept, shown on hover: nothing moves under the pointer */
 .sh-rowtools { visibility: hidden; display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; vertical-align: baseline; }
 .sh-row:hover .sh-rowtools, .sh-rowtools:focus-within { visibility: visible; }

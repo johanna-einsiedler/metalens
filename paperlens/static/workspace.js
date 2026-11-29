@@ -2179,8 +2179,10 @@ function renderSheet(rec, def, note = null) {
   const printedRow = printed.some(Boolean) ? `<tr class="sh-hdr sh-printed"><th></th>${keys.map(({ key, rec: r0 }, k) => `<th class="${key === mine ? "sh-me" : ""}" data-key="${esc(key)}" title="${esc(printed[k])}">${printed[k] ? edit(colOf(key, r0), "column_label", printed[k]) : ""}</th>`).join("")}</tr>` : "";
   const hdrOf = (r) => { const h = r && S.header ? (r.field_values || {})[S.header] : null; return h == null ? "" : String(h); };
   const hdrCells = (b) => keys.map(({ key, rec: r0 }) => {
-    const r = b ? at(b, key) : colOf(key, r0), h = hdrOf(r);                             // a pipeline may write a sentence here (a balance table's rows)
-    return `<th class="${key === mine ? "sh-me" : ""}" data-key="${esc(key)}" title="${esc(h)}">${r && !RO && S.header ? edit(r, "header", h, " sh-hdrtxt") : esc(h.length > 40 ? h.slice(0, 39).trimEnd() + "…" : h)}</th>`;
+    // a pipeline may write a sentence here (a balance table's rows): the heading shows two lines of it and
+    // scrolls to the rest (.sh-hdrtxt), read-only too — whole, not cut, so the end can be reached
+    const r = b ? at(b, key) : colOf(key, r0), h = hdrOf(r);
+    return `<th class="${key === mine ? "sh-me" : ""}" data-key="${esc(key)}" title="${esc(h)}">${r && !RO && S.header ? edit(r, "header", h, " sh-hdrtxt") : h ? `<span class="sh-hdrtxt">${esc(h)}</span>` : ""}</th>`;
   }).join("");
   const top = keys.map(({ key, rec: r0 }) => hdrOf(colOf(key, r0)));
   const hdrRow = top.some((h) => h.trim() !== "") ? `<tr class="sh-hdr"><th></th>${hdrCells(null)}</tr>` : "";
