@@ -1559,9 +1559,15 @@ def pdf_to_pages_with_rects(
                 return pidx + 1
         return cited if cited_ok else None                 # not found anywhere → cited (no rect)
 
+    # the same passage cited many times (a document's cells each carry their task's sentence) is
+    # looked for once: its page per (snippet, cited page), its rects per page below
+    resolved: dict[tuple, int | None] = {}
     by_page: dict[int, list[dict]] = {}
     for ev in evidence_items:
-        rp = _resolve_page(ev)
+        rk = (ev.get("snippet") or "", ev.get("page"))
+        if rk not in resolved:
+            resolved[rk] = _resolve_page(ev)
+        rp = resolved[rk]
         if rp:
             by_page.setdefault(rp, []).append(ev)
 
@@ -1584,9 +1590,16 @@ def pdf_to_pages_with_rects(
                         f"image-dominated ({frac:.0%} of page)"
                 print(f"[hl] p{page_1idx}: scanned ({kind}) — highlights may be unreliable", flush=True)
 
+        drawn: dict[tuple, list | None] = {}               # (snippet, row citation?, source) -> its pixel rects on this page
         for ev in by_page.get(page_1idx, []):
             snippet = ev.get("snippet") or ""
             if not snippet or len(snippet) < 5:
+                continue
+            dk = (snippet, _is_row_citation(ev.get("field")), ev.get("source"))
+            if dk in drawn:
+                if drawn[dk]:
+                    highlights.append({"page": page_1idx, "snippet": snippet, "field": ev.get("field"), "source": ev.get("source"),
+                                       "rects": [list(r) for r in drawn[dk]]})
                 continue
             norm         = _normalize_snippet(snippet)
             is_table_ref = bool(_TABLE_REF_RE.search(norm))
@@ -1657,12 +1670,14 @@ def pdf_to_pages_with_rects(
             elif table_rects:
                 rects = table_rects
 
+            drawn[dk] = None
             if rects:
                 pixel_rects = [
                     [r.x0 * scale, r.y0 * scale,
                      (r.x1 - r.x0) * scale, (r.y1 - r.y0) * scale]
                     for r in rects
                 ]
+                drawn[dk] = pixel_rects
                 highlights.append({
                     "page":    page_1idx,
                     "snippet": snippet,

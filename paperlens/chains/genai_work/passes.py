@@ -178,7 +178,7 @@ def derive_contrast(es: dict) -> dict:
 
 
 def verify_estimands(es: dict, pages: dict, rpages: dict) -> dict:
-    for key in ("tasks", "arms", "outcomes", "estimands"):
+    for key in ("tasks", "arms", "outcomes", "estimands", "subgroups", "horizons"):   # subgroups, horizons: the project's prompt f4f0947559 on
         for o in es.get(key) or []:
             check_passage(o, pages, rpages)
             if key == "arms" and o.get("n_quote"):
@@ -235,6 +235,8 @@ def verify_estimates(em: dict, pages: dict, rpages: dict) -> dict:
         check_passage(e, pages, rpages)
         if e.get("text_quote"):
             check_passage(e, pages, rpages, "text_quote", "text_page", "text_check")
+        if e.get("placement_quote"):                    # what places the cell under its subgroup, horizon or arm
+            check_passage(e, pages, rpages, "placement_quote", "placement_page", "placement_check")
     return em
 
 
