@@ -8,6 +8,27 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The table inventory keeps what is typed into it; a table shows every column, same header or not
+
+- A coder reported that cells typed into the table inventory came back empty, nearly every time a row was added
+  and on a stable connection. Every cell of a paper-level table was saved by sending the WHOLE table as the page
+  knew it, and the page's copy changed only once the server had answered. So a cell typed just before "＋ row" was
+  overwritten by the row's own save, which was built from the copy without it, and of several cells typed one
+  after the other only the last to arrive was kept (with 0.8 s of latency: one of five). It is the fault a
+  record's cells had until they were saved one by one; the paper-level tables had been left on the old path.
+- Now a cell travels alone: `patch` on `PATCH /api/documents/{id}/paper` (`[{field_path, value}]`,
+  `table_inventory[2].page`), set on the paper metadata as stored under a row lock (the document for its owner, the
+  coding for a coder), so the saves of different cells may cross on the wire and all land. The page's copy changes
+  at once; a row added or removed is drawn at once and sent as the whole table when its turn comes, after every
+  save before it and ahead of every save after it. A row made on the page carries its id from the start. The
+  paper's saves are counted with the records' (a paper switch waits for them, leaving the page warns).
+- A cell of a row the stored table does not have, or of a field the preset does not declare, is refused (422).
+- A table whose columns share a header (two columns named "OLS", or one heading over every column) showed only
+  the first of them: the sheet took a column's label for the column, across the panels. Columns of one panel
+  under the same label are now the label's first, second, third, in printed order, each a column of its own and
+  aligned with the same one of the other panels. Nothing changes for a table whose headers differ.
+- `scripts/ui_check_inventory.py` checks both in a browser, on a slow connection.
+
 ### Each part of a cell's mapping opens its own passage
 
 - In the extraction check, a cited cell is "mapped to" a task, a pair of arms, an outcome, a subgroup and a

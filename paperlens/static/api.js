@@ -206,8 +206,8 @@ export const api = {
   checkDuplicates: (hashes, schemaId, presetId) => req(`/api/documents/check-duplicates`,
     json({ hashes, schema_id: schemaId, preset_id: presetId || null })),
   setDocumentField: (docId, key, value) => req(`/api/documents/${docId}/set-field`, json({ key, value })),
-  updatePaper: (docId, fields) => req(`/api/documents/${docId}/paper`, { method: "PATCH",
-    headers: { "content-type": "application/json" }, body: JSON.stringify(fields) }),
+  updatePaper: (docId, fields, extra) => req(`/api/documents/${docId}/paper`, { method: "PATCH",   // {fields} whole values, {patch} single cells; extra: fetch options (keepalive)
+    headers: { "content-type": "application/json" }, body: JSON.stringify(fields), ...(extra || {}) }),
   documentView: (id, coder, task) => req(`/api/documents/${id}/view${qs({ coder, task })}`),   // coder: the owner's look at one coding; task: "<run>:<step>", the document through the task's template
   answers: (docId, body) => req(`/api/documents/${docId}/answers`, json(body)),                  // {task, record_id?, unit, answers}: a coder's answers on one unit
   templates: () => req(`/api/templates`),

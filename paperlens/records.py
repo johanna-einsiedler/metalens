@@ -2774,17 +2774,12 @@ def update_paper_fields(conn: psycopg.Connection, paper_id: str, fields: dict) -
             "journal": row[4], "authors": row[5]}
 
 
-def set_paper_metadata_fields(conn: psycopg.Connection, document_id: str, fields: dict, *,
-                              verifier_user_id: str | None = None,
-                              verifier_kind: str = "maintainer") -> dict:
-    """Correct declared paper-level fields (``paper_metadata.<name>``) of ONE document, logging
-    a document-level ``corrected`` event with the diff — same audit trail as a record edit,
-    minus a record. Returns {"paper_metadata", "changed": [names]}."""
-    row = conn.execute("SELECT paper_metadata_raw FROM extraction_document WHERE id = %s::uuid",
-                       (document_id,)).fetchone()
-    if row is None:
-        raise KeyError(document_id)
-    raw = dict(row[0]) if isinstance(row[0], dict) else {}
+def paper_edit(raw: dict, fields: dict | None, patch: list | None) -> list[dict]:
+    """Apply an edit of declared paper-level fields to ``raw`` (the paper metadata as stored), in
+    place, and return its diff. ``fields`` replaces whole values (a table with a row added or
+    removed); ``patch`` (``[{field_path, value}]``, a path inside the metadata: ``statements[2].text``)
+    sets single cells and leaves every other cell as stored, so two saves that cross on the wire
+    both land. A row the stored table does not have is an error (``contract.set_path``)."""
     diff = []
     fields = copy.deepcopy(fields or {})
     contract.ensure_row_ids(fields)                           # a table row added by hand gets its permanent id
@@ -2794,8 +2789,44 @@ def set_paper_metadata_fields(conn: psycopg.Connection, document_id: str, fields
         diff.append({"field_path": f"paper_metadata.{name}", "original_value": contract.strip_row_ids(raw.get(name)),
                      "final_value": contract.strip_row_ids(value)})
         raw[name] = value
-    if diff:
-        with conn.transaction():
+    for p in patch or []:
+        if not isinstance(p, dict) or not p.get("field_path"):
+            raise ValueError("a patch names a field_path and a value")
+        path, value = str(p["field_path"]), p.get("value")
+        cur: Any = raw
+        for tok in contract.path_tokens(path):
+            cur = (cur[tok] if isinstance(cur, list) and isinstance(tok, int) and 0 <= tok < len(cur)
+                   else cur.get(tok) if isinstance(cur, dict) and not isinstance(tok, int) else None)
+        contract.set_path(raw, path, value)
+        if cur != value:
+            diff.append({"field_path": f"paper_metadata.{path}", "original_value": contract.strip_row_ids(cur),
+                         "final_value": contract.strip_row_ids(value)})
+    return diff
+
+
+def paper_fields_changed(diff: list[dict]) -> list[str]:
+    """The declared fields a paper edit's diff touches, each once, in order."""
+    names = [str(contract.path_tokens(d["field_path"].split(".", 1)[1])[0]) for d in diff]
+    return list(dict.fromkeys(names))
+
+
+def set_paper_metadata_fields(conn: psycopg.Connection, document_id: str, fields: dict | None, *,
+                              patch: list | None = None,
+                              verifier_user_id: str | None = None,
+                              verifier_kind: str = "maintainer") -> dict:
+    """Correct declared paper-level fields (``paper_metadata.<name>``) of ONE document, logging
+    a document-level ``corrected`` event with the diff — same audit trail as a record edit,
+    minus a record. ``fields`` replaces whole values, ``patch`` sets single cells on the metadata
+    as stored (``paper_edit``), under a row lock: two cell saves arriving together both land.
+    Returns {"paper_metadata", "changed": [names]}."""
+    with conn.transaction():
+        row = conn.execute("SELECT paper_metadata_raw FROM extraction_document WHERE id = %s::uuid FOR NO KEY UPDATE",
+                           (document_id,)).fetchone()
+        if row is None:
+            raise KeyError(document_id)
+        raw = copy.deepcopy(row[0]) if isinstance(row[0], dict) else {}
+        diff = paper_edit(raw, fields, patch)
+        if diff:
             conn.execute("UPDATE extraction_document SET paper_metadata_raw = %s WHERE id = %s::uuid",
                          (Json(raw), document_id))
             conn.execute(
@@ -2803,7 +2834,7 @@ def set_paper_metadata_fields(conn: psycopg.Connection, document_id: str, fields
                      (id, record_id, document_id, verifier_user_id, verifier_kind, status, diff)
                    VALUES (%s::uuid, NULL, %s::uuid, %s::uuid, %s, 'corrected', %s)""",
                 (_new_id(), document_id, verifier_user_id, verifier_kind, Json(diff)))
-    return {"paper_metadata": raw, "changed": [d["field_path"].split(".", 1)[1] for d in diff]}
+    return {"paper_metadata": raw, "changed": paper_fields_changed(diff)}
 
 
 def delete_document(conn: psycopg.Connection, document_id: str, *, _group: bool = False) -> dict:
