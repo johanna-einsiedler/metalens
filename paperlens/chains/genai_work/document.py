@@ -22,6 +22,9 @@ from . import taxonomy as T
 from . import text as X
 
 UNIT_COLS = ("task", "arms", "outcome", "subgroup", "horizon")
+# what a cited cell's passages are for, one evidence row each (`source`): the parts of its mapping
+# and the words that place the cell in its exhibit (genai-work-check: a page tag per mapping part)
+PART_SOURCES = ("task", "arm", "reference arm", "outcome", "subgroup", "horizon", "placement")
 
 
 def _int(x):
@@ -195,6 +198,37 @@ def cell_of(kind, x, est, r):
     return panel, row_label, column, value
 
 
+def _named(units, label, task_id):
+    """The subgroup or horizon unit the estimand names: its label as the estimand writes it, used
+    in the estimand's task (a unit that lists no tasks is used in every one)."""
+    want = str(label or "").strip().lower()
+    if not want:
+        return None
+    return next((u for u in units or [] if str(u.get("label") or "").strip().lower() == want
+                 and (not u.get("task_ids") or task_id in u["task_ids"])), None)
+
+
+def cell_passages(es, est, z):
+    """The passages behind the parts of a cited cell's mapping, ``[(source, quote, page)]``, one per
+    source (``PART_SOURCES``): the task's sentence (what the participants did), the arm's and the
+    reference arm's (what each condition got), the outcome's (how it was measured), the
+    subgroup's and the horizon's own sentences (when the estimand pass lists them as units), and
+    the estimate's placement quote (the caption, panel title, note or sentence that says what the
+    cell is for). Only passages found in the paper; nothing for a cell without its estimand."""
+    if not z:
+        return []
+    tasks = {t.get("task_id"): t for t in es.get("tasks") or []}
+    arms = {a.get("arm_id"): a for a in es.get("arms") or []}
+    outs = {o.get("outcome_id"): o for o in es.get("outcomes") or []}
+    units = [("task", tasks.get(z.get("task_id"))), ("arm", arms.get(z.get("arm_id"))), ("reference arm", arms.get(z.get("vs_arm_id"))),
+             ("outcome", outs.get(z.get("outcome_id"))), ("subgroup", _named(es.get("subgroups"), z.get("subgroup"), z.get("task_id"))),
+             ("horizon", _named(es.get("horizons"), z.get("horizon"), z.get("task_id")))]
+    out = [(src, u["quote"], u.get("page")) for src, u in units if u and u.get("quote") and u.get("check") in X.FOUND]
+    if (est or {}).get("placement_quote") and est.get("placement_check") in X.FOUND:
+        out.append(("placement", est["placement_quote"], est.get("placement_page")))
+    return out
+
+
 def cited_order(ests):
     return sorted(ests, key=lambda er: (er[1].get("panel_i") or 0, er[1].get("row_i") if er[1].get("row_i") is not None else 9999, str(er[0].get("estimate_id"))))
 
@@ -338,7 +372,8 @@ def review_fields(obj: dict, es: dict, ex: dict, em: dict, rec: dict, heads: dic
     """The review fields of the extraction contract v20: the units' own words
     (task_description, treatment), the composite outcomes, the abstract's claims matched to
     their units (when the claims pass ran), every exhibit with its cited cells and its
-    transcription as an evidence item. The flags and the routing are the route compute's."""
+    transcription as an evidence item, each cited cell with the passages behind the parts of its
+    mapping (``cell_passages``). The flags and the routing are the route compute's."""
     meta, evidence = obj["paper_metadata"], obj["evidence"]
 
     def ev(snippet, page, path, source):
@@ -410,6 +445,8 @@ def review_fields(obj: dict, es: dict, ex: dict, em: dict, rec: dict, heads: dic
                                   "se_as_printed": est.get("se_cell_as_printed"), "is_se": False, "arm_stats": False,
                                   "estimate_id": est.get("estimate_id"), "estimand_id": est.get("estimand_id"),
                                   "estimand_text": unit_text(es, z) if z else None, "role": "contrast"})
+                for src, q, pg in cell_passages(es, est, z):
+                    ev(q, pg, f"paper_metadata.exhibit_cells[{len(cell_rows) - 1}]", src)
     meta["exhibits"], meta["exhibit_cells"], meta["evidence_items"] = ex_rows, cell_rows, items
     meta.setdefault("flags", [])
     meta.setdefault("routed", None)

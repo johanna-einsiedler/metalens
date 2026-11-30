@@ -290,7 +290,8 @@ def test_the_document_reproduces_the_projects_v20_import_file() -> None:
         assert json.dumps(_norm_notes(mine[k], k), sort_keys=True) == json.dumps(_norm_notes(theirs[k], k), sort_keys=True), k
     assert json.dumps(_norm_notes(obj["tasks"]), sort_keys=True) == json.dumps(_norm_notes(want["tasks"]), sort_keys=True)
     keep = lambda e: not e["field"].startswith("paper_metadata.flags")  # noqa: E731
-    assert obj["evidence"] == [e for e in want["evidence"] if keep(e)]
+    part = lambda e: e["field"].startswith("paper_metadata.exhibit_cells[") and e["source"] in D.PART_SOURCES  # noqa: E731
+    assert [e for e in obj["evidence"] if not part(e)] == [e for e in want["evidence"] if keep(e)]   # the import file predates the cells' part passages
     assert set(obj["_record_chain"]) == {str(i) for i in range(len(want["tasks"]))}
 
 

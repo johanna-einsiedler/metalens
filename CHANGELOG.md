@@ -8,6 +8,28 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### Each part of a cell's mapping opens its own passage
+
+- In the extraction check, a cited cell is "mapped to" a task, a pair of arms, an outcome, a subgroup and a
+  timing, shown as parts over the table and under each column. Each part now has a page tag beside it that opens
+  its passage in the PDF: what the participants did for the task, what the AI arm and the reference arm each got,
+  how the outcome was measured, and, for the subgroup, the caption, panel title or note that places the cell
+  (else the subgroup's own sentence); the timing's sentence once the passes give one. A click on the part
+  itself still flags it as wrong. A part with no passage has no tag.
+- The GenAI chain's document gives every cited cell these passages as evidence rows, one per part, whose source
+  says which (`task`, `arm`, `reference arm`, `outcome`, `subgroup`, `horizon`, `placement`). The subgroup,
+  horizon and placement passages come from the review project's newer estimand and estimate passes, and are
+  verified like the other quotes when those passes run here.
+- The check template names each part's passages (`grid.mapping.parts[k].passages`, `first_passage`); the
+  template's id and the extraction contract's pin are unchanged, so the live tasks show the tags once the
+  documents carry the passages.
+- `scripts/cell_passages.py <run> [--apply]` adds the passages to documents a chain run built before: it
+  rebuilds each document in memory from the run's stored pass outputs (no model call), matches its cells to the
+  stored ones, and adds what is missing, located in the PDF. Nothing else is changed; a second run adds
+  nothing.
+- A passage cited many times in one document (each cell carries its task's sentence) is now looked for once in
+  the PDF and drawn for every row that cites it.
+
 ### The robustness workflow: a project's chain writes on its tables what the other datasets say
 
 - A compute step's `reads` may name earlier DATA steps (an extract step, a compute that makes documents)

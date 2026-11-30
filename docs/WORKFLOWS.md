@@ -704,14 +704,24 @@ works: a click on a cited cell answers `grid.flag` (`{"question", "answer"}`: it
 `sep` and shows each part once where it holds — over every cited cell, a panel, a column or a row,
 else in the cell — and a click on a part answers the mapping question for every cell it covers
 (with `note`, "wrong: <part>" is written into that question's answer, so the coding says which part
-was wrong); a click on any other cell adds it as a unit the extraction missed, its panel, row, column
+was wrong). A part of `parts` may name `passages`, the evidence sources a cited cell carries for it
+(an evidence row on the cell's own path, `paper_metadata.<table>[i]`, whose `source` is one of them):
+each passage found gets a page tag beside the part that opens it in the PDF — taken from a cell the
+part covers, else from another cited cell of the grid whose own mapping has that part (an attention
+check shows a cell another cell's part; its passage is then that cell's, never the shown cell's
+own) — and `first_passage: true` shows only the first source that has one. A part without a passage
+has no tag; the row of a flagged cell leaves the parts' passages to the parts. A click on any other cell adds it as a unit the extraction missed, its panel, row, column
 and value (`grid.value`) filled in. Beneath the grid only what needs words is listed as rows: the
 flagged units (✕ takes the flags back), the added ones, any the grid could not place. `confirm`
 (`{"label", "answers", "paper"?}`) is one button that gives every unit its `answers` for the
 questions still open (where their `required_when` holds) and the paper its `paper` answers; the
 cells show ✓ once confirmed. The owner reads the same grid and every unit as a row. The extraction
 check (`genai-work-check`) works so: the drawn table with its mapping, a click per error, then
-"Everything else correct".
+"Everything else correct". Its parts open the passages the GenAI chain gives each cited cell: the
+task's sentence (`task`), the arm's and the reference arm's (`arm`, `reference arm`), the outcome's
+(`outcome`), the words that place the cell in its exhibit before the subgroup's own sentence
+(`placement`, `subgroup`), and the horizon's (`horizon`); `scripts/cell_passages.py <run>` adds them,
+from the run's stored pass outputs and without a model call, to documents built before.
 
 **Planted errors.** A template with a `flags` block may say `plants: {"share", "seed", "kinds"}`
 (`paperlens/plants.py`): about `share` of each coder's papers show one deliberate error on the

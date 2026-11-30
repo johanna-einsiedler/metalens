@@ -367,7 +367,8 @@ def test_a_block_may_be_worked_on_its_grid_with_flags_and_a_confirm() -> None:
 
 
 def test_a_mapping_grid_may_name_its_parts_and_carry_a_legend() -> None:
-    """``grid.mapping.parts`` names the mapping's parts in order ({label, help?}) and ``grid.legend`` lists what the
+    """``grid.mapping.parts`` names the mapping's parts in order ({label, help?, passages?, first_passage?}: the evidence
+    sources a cited cell carries for the part, each opened beside it) and ``grid.legend`` lists what the
     paper's codes stand for, read from its entries ({label?, help?, open?, sections: [{of, child?, by?, title?, text?,
     more?}]}). Both are display: the template's id does not change."""
     qs = [{"name": "value_ok", "type": "enum", "options": ["yes", "no"]}, {"name": "mapping_ok", "type": "enum", "options": ["yes", "no"]},
@@ -377,7 +378,7 @@ def test_a_mapping_grid_may_name_its_parts_and_carry_a_legend() -> None:
             "grid": {"of": "exhibit_id", "panel": "panel", "row": "row_label", "column": "column",
                      "flag": {"question": "value_ok", "answer": "no"},
                      "mapping": {"field": "estimand_text", "sep": " · ", "question": "mapping_ok", "answer": "no", "note": "note"}}}
-    parts = [{"label": "task", "help": "the work"}, {"label": "arms"}]
+    parts = [{"label": "task", "help": "the work", "passages": ["task"]}, {"label": "arms", "passages": ["placement", "arm"], "first_passage": True}]
     legend = {"label": "What the codes stand for", "sections": [{"label": "Tasks", "of": "task_id", "title": "task_name"},
                                                                {"child": "arms", "by": "task_id", "of": "arm_label", "text": "treatment", "more": ["sample_population"]}]}
     named = {**base, "grid": {**base["grid"], "mapping": {**base["grid"]["mapping"], "parts": parts}, "legend": legend}}
@@ -394,6 +395,10 @@ def test_a_mapping_grid_may_name_its_parts_and_carry_a_legend() -> None:
         "parts empty": ({**named, "grid": {**g, "mapping": {**m, "parts": []}}}, "grid.mapping.parts must list"),
         "part label": ({**named, "grid": {**g, "mapping": {**m, "parts": [{"help": "x"}]}}}, "parts[0] must be {label, help?}"),
         "part key": ({**named, "grid": {**g, "mapping": {**m, "parts": [{"label": "t", "colour": "red"}]}}}, "parts[0]: unknown key 'colour'"),
+        "passages": ({**named, "grid": {**g, "mapping": {**m, "parts": [{"label": "t", "passages": "task"}]}}}, "parts[0].passages must list evidence sources"),
+        "passages empty": ({**named, "grid": {**g, "mapping": {**m, "parts": [{"label": "t", "passages": ["task", " "]}]}}}, "parts[0].passages must list evidence sources"),
+        "first_passage": ({**named, "grid": {**g, "mapping": {**m, "parts": [{"label": "t", "passages": ["task"], "first_passage": "yes"}]}}}, "parts[0].first_passage must be true or false"),
+        "first alone": ({**named, "grid": {**g, "mapping": {**m, "parts": [{"label": "t", "first_passage": True}]}}}, "parts[0].first_passage needs passages"),
         "legend sections": ({**named, "grid": {**g, "legend": {"label": "x"}}}, "grid.legend.sections must list"),
         "legend of": ({**named, "grid": {**g, "legend": {"sections": [{"label": "Tasks"}]}}}, "sections[0] must name the field"),
         "legend key": ({**named, "grid": {**g, "legend": {**legend, "colour": 1}}}, "grid.legend: unknown key 'colour'"),

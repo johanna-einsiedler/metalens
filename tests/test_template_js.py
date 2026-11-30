@@ -44,6 +44,10 @@ out.caughtHtml = t.blockHtml(c.block, ctx({ editable: true, owner: false, caught
 out.ownerPlants = t.blockHtml(c.block, ctx({ editable: false, owner: true, plants: [{ unit: 'exhibit_cells#o1', coder: 'coder_4', field: 'value_as_printed', planted: '-0.030', original: '-0.003', status: 'caught' }] }));
 out.consolidated = Object.fromEntries(Object.entries(c.grids).map(([name, cells]) => [name, t.consolidateMapping(cells, ' · ')]));
 out.gridIds = t.gridIds({ blocks: [c.block] }, c.data, c.vm, c.sampled);
+out.passages = t.blockHtml(c.block, ctx({ editable: true, owner: false, evidence: c.evidence }));
+out.passagesOwner = t.blockHtml(c.block, ctx({ editable: false, owner: true, evidence: c.evidence }));
+out.passagesPlanted = t.blockHtml(c.block, ctx({ editable: true, owner: false, evidence: c.evidence,
+                                                 shown: [{ unit: 'exhibit_cells#o0', field: 'estimand_text', value: 'T1 · AI vs none · release · all · A' }] }));
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -75,6 +79,14 @@ PANEL_A, PANEL_B = "A: Pre 27/28.03 - Post 03/04.04", "B: Pre 27/28/29.03 - Post
 def _cell(rid, panel, row, col, value, est, outcome="events"):
     return {"_rid": rid, "exhibit_id": "Table 1", "panel": panel, "row_label": row, "column": col, "value_as_printed": value,
             "se_as_printed": None, "estimate_id": est, "estimand_text": f"T1 · AI vs none · {outcome} · all · {panel[:1]}" if est else None, "role": "contrast"}
+
+
+# the passages behind the cells' mapping parts (the chain's document: one row per part, on the cell's path)
+_ev = lambda j, source, page, snippet: {"field_path": f"paper_metadata.exhibit_cells[{j}]", "source": source, "page": page, "snippet": snippet}  # noqa: E731
+EVIDENCE = [_ev(0, "task", 3, "the developers wrote code"), _ev(0, "arm", 4, "the treated could use ChatGPT"), _ev(0, "reference arm", 4, "the others could not"),
+            _ev(0, "outcome", 5, "events are pushes and commits"), _ev(1, "outcome", 6, "releases are tagged versions"), _ev(1, "task", 3, "the developers wrote code"),
+            _ev(0, "placement", 9, "Panel A: all developers"), _ev(0, "subgroup", 8, "all developers in the sample"),
+            {"field_path": "paper_metadata.exhibits[0]", "source": "exhibit", "page": 9, "snippet": "Table 1"}]
 
 
 def _run() -> dict:
@@ -117,7 +129,8 @@ def _run() -> dict:
                       {"key": "b", "panel": "Panel B: Pre 27/28/29.03 - Post 05/06/11.04", "row": "treat×post", "column": "events (1)"},
                       {"key": "c", "panel": "Panel Z", "row": "Treat×Post", "column": "Events (1)"},
                       {"key": "d", "panel": PANEL_A, "row": "Treat×Post", "column": "Output (3)"}],
-            "block": block, "vm": vm, "data": data, "sampled": sampled, "answers": answers, "byCoder": by_coder, "grids": grids}
+            "block": block, "vm": vm, "data": data, "sampled": sampled, "answers": answers, "byCoder": by_coder, "grids": grids,
+            "evidence": EVIDENCE}
     loader = "data:text/javascript," + urllib.parse.quote(REGISTER, safe="")
     r = subprocess.run([node, "--import", loader, "--input-type=module", "-e", RUNNER, "--", json.dumps(case)],
                        capture_output=True, text=True, timeout=60)
@@ -237,3 +250,29 @@ def test_a_planted_value_is_drawn_from_beside_the_data_and_a_catch_is_said() -> 
     assert re.search(r'<td class="tq-gc tq-cited tq-bad tq-caught" data-unit="exhibit_cells#o1"', caught)
     owner = out["ownerPlants"]
     assert 'class="tq-plant tq-plant-caught"' in owner and "planted · coder_4 ✓" in owner and "(it is “-0.003”)" in owner
+
+
+def test_each_mapping_part_opens_its_own_passage_beside_it() -> None:
+    """A part's ``passages`` (the template: task; arm and reference arm; outcome; placement before
+    subgroup, the first found; horizon): a page tag per passage beside the part, taken from a cell
+    the part covers; a part with none has no tag; the row of a flagged cell does not repeat them.
+    Under an attention check the part shown is another cell's, and so is its passage."""
+    out = _run()
+    html = out["passages"]
+    tag = lambda eids, page: f'class="ev-cite tq-part-cite" data-eids="{eids}" data-page="{page}"'  # noqa: E731
+    assert re.search(r'<span class="tq-partw"><button type="button" class="tq-part"[^>]*><span class="tq-part-k">task</span>T1</button><button type="button" ' + re.escape(tag("0", 3)), html)
+    arms = html[html.index('<span class="tq-part-k">arms</span>'):]
+    assert arms.index(tag("1", 4)) < arms.index(tag("2", 4)) < arms.index("</span><")  # the arm, then the reference arm, in the part's own wrapper
+    assert tag("3", 5) in html and tag("4", 6) in html                              # each panel's outcome its own passage
+    sub = html[html.index('<span class="tq-part-k">subgroup</span>'):]
+    assert sub.index(tag("6", 9)) < sub.index("</span>", sub.index(tag("6", 9))) and tag("7", 8) not in html   # placement first, and only it
+    assert 'title="placement: open the passage, p. 9\n“Panel A: all developers”"' in html
+    timing = re.findall(r'<span class="tq-part-k">timing</span>[^<]*</button>(<button type="button" class="ev-cite)?', html)
+    assert timing and all(t == "" for t in timing)                                 # no horizon passage: no tag
+    flagged_row = html[html.index('<tr class="tq-unit tq-row" data-unit="exhibit_cells#o1"'):]
+    assert "ev-cite" not in flagged_row[:flagged_row.index("</td>")]               # the flagged cell's row: its part passages stay with the parts
+    assert html.count("tq-part-cite") == out["passagesOwner"].count("tq-part-cite") == 6        # the owner's read-only grid has them too
+    assert "tq-part-cite" not in out["flags"]                                      # no evidence: the parts as they were
+    planted = out["passagesPlanted"]                                               # cell 1's outcome shown on cell 0 as well
+    assert '<span class="tq-part-k">outcome</span>release</button>' in planted
+    assert tag("4", 6) in planted and tag("3", 5) not in planted                  # the shown outcome's passage, never cell 0's own
