@@ -3,7 +3,7 @@
 | compute | pipeline source | produces | reads |
 |---|---|---|---|
 | headlines | s11 `claim_chain_headlines.py`: a regression is a headline when at least one `main` estimate of a stated claim links to it | fields on the tables | the claims documents |
-| grade | s18 `grade.py`: the reproduced values against the published cells at half the last printed digit, sign never ignored, a whole-table rescaling detected and recorded | fields on the tables | the reproduced documents |
+| (grade) | s18 `grade.py`: the reproduced values against the published cells at half the last printed digit, sign never ignored, a whole-table rescaling detected and recorded | not a Metalens compute: the re-estimated values stay in the repository; `reproduction_fields` gives the verdict fields `sync/export.py` uploads with the tables | — |
 | assemble | `metalens/sync/export.py` (the conversion of an extraction + claim files into the import shapes) | document | extract_session, stated_claims, claim_map — once the passes exist (plan step 5) |
 | blind | s13 `blind.py` (`BLIND_POLICY` by row type; the leak test needs the package, so it stays in the pipeline) | document | — (plan step 3) |
 
@@ -11,12 +11,17 @@ The pipeline and Metalens hold the same regression in two shapes. The pipeline's
 (``pipeline/schema.py``): ``regression_id`` is ``<artid>::<table>::<panel>::<column>``, ``cells``
 carry ``row_index``, ``row_type``, ``raw_text``, ``numeric_value``, ``row_label``; a reproduced
 target (``reproduce/<artid>.result.json``) has ``status``, ``method``, ``reason``, ``n_obs`` and
-``cells`` with ``row_index`` and ``numeric_value``. The Metalens shape (the import presets
-``robustness-regressions`` and ``reproduced-regressions``, written by ``sync/export.py``) is the
-same with the ``<artid>::`` prefix stripped. The functions below take plain dicts of either
-shape, so the stage script and the Metalens compute call the same code: ``grade_regressions``
-is the whole of ``grade.py``'s cell comparison, ``headline_links`` the whole of
-``claim_chain_headlines.py``'s per-paper rule.
+``cells`` with ``row_index`` and ``numeric_value``. The Metalens shape (the import preset
+``econ-regression-tables``, written by ``sync/export.py``) is the same with the ``<artid>::``
+prefix stripped. The functions below take plain dicts of either shape, so the stage script, the
+export and the Metalens compute call the same code: ``grade_regressions`` is the whole of
+``grade.py``'s cell comparison, ``headline_links`` the whole of ``claim_chain_headlines.py``'s
+per-paper rule.
+
+The re-estimated values are not a Metalens dataset (J.E., 2026-12-01: they stay in the
+repository). The tables carry the pipeline's verdict instead: ``reproduction_fields`` turns a
+paper's grading into the fields of the tables contract, and ``sync/export.py`` writes them into
+the tables file it uploads.
 
 A Metalens compute takes the engine's ``ComputeContext``: ``ctx.record`` is the document it
 edits (``{document_id, records: [{id, entry_index, field_values}], paper_metadata}``),
@@ -189,6 +194,32 @@ def reproduction_of(reg: dict | None) -> str:
     return "partial" if reg["n_match"] else "mismatch"
 
 
+def reproduction_fields(truth: list[dict], targets: list[dict], *, cls_of: dict[str, str] | None = None, apply_scale: bool = True) -> dict:
+    """The verdict fields of the tables contract from a paper's re-estimation: ``truth`` the
+    published regressions, ``targets`` the reproduced ones (as ``grade_regressions`` takes them).
+    Returns ``{"records": {regression id: {reproduction, cells_graded, cells_matched, sign_flips,
+    sample_mismatch, failure_reason}}, "paper": {reproduced_total, reproduced_ok, n_cells_graded,
+    n_cells_matched, match_rate, n_sign_flips, sample_mismatches, scale_note}, "grade": the
+    grading itself}`` — one entry per regression of ``truth``, a regression the re-estimation
+    did not answer for as ``not_returned``."""
+    g = grade_regressions(truth, targets, cls_of=cls_of, apply_scale=apply_scale)
+    per_reg = g["per_reg"]
+    out: dict = {"records": {}, "paper": {}, "grade": g}
+    for fv in truth:
+        reg = per_reg.get(fv.get("regression_id"))
+        out["records"][fv.get("regression_id")] = {
+            "reproduction": reproduction_of(reg), "cells_graded": reg["n_cells"] if reg else 0,
+            "cells_matched": reg["n_match"] if reg else 0, "sign_flips": reg["n_sign_flip"] if reg else 0,
+            "sample_mismatch": bool(reg and reg["sample_mismatch"]), "failure_reason": (reg or {}).get("reason")}
+    n_cells = sum(x["n_cells"] for x in per_reg.values()); n_match = sum(x["n_match"] for x in per_reg.values())
+    out["paper"] = {"reproduced_total": len(targets), "reproduced_ok": sum(1 for x in per_reg.values() if x["status"] == "ok"),
+                    "n_cells_graded": n_cells, "n_cells_matched": n_match, "match_rate": (n_match / n_cells) if n_cells else None,
+                    "n_sign_flips": sum(x["n_sign_flip"] for x in per_reg.values()),
+                    "sample_mismatches": sum(1 for x in per_reg.values() if x["sample_mismatch"]),
+                    "scale_note": g["scale_note"] or None}
+    return out
+
+
 # ── headline regressions by the claim chain (s11) ──────────────────────────────────────────
 
 def headline_links(stated: dict, mp: dict | None, excl: set[str] | None = None) -> dict[str, dict]:
@@ -283,61 +314,8 @@ def headlines(ctx) -> dict:
     return out
 
 
-def grade(ctx) -> dict:
-    """Edits on the tables document from the reproduced document: per regression
-    ``reproduction`` (match, partial, mismatch, sign_flip, failed, not_attempted, not_returned,
-    no_cells), ``cells_graded``, ``cells_matched``, ``sign_flips``, ``sample_mismatch`` and
-    ``failure_reason``; the paper's totals; a finding per cell that did not reproduce."""
-    tables = (ctx.record or {}).get("records") or []
-    truth = [r["field_values"] for r in tables]
-    rep = ctx.read("reproduced")
-    targets = [r["field_values"] for r in rep.get("records") or []]
-    cls_of = {fv.get("regression_id"): ("headline" if fv.get("headline") is True else "normal") for fv in truth if fv.get("headline") is not None}
-    g = grade_regressions(truth, targets, cls_of=cls_of, apply_scale=bool(ctx.params.get("apply_scale", True)))
-    per_reg = g["per_reg"]
-    out: dict = {"records": {}, "paper": {}, "findings": []}
-    for r in tables:
-        fv = r["field_values"]
-        reg = per_reg.get(fv.get("regression_id"))
-        patch = {"reproduction": reproduction_of(reg), "cells_graded": reg["n_cells"] if reg else 0,
-                 "cells_matched": reg["n_match"] if reg else 0, "sign_flips": reg["n_sign_flip"] if reg else 0,
-                 "sample_mismatch": bool(reg and reg["sample_mismatch"]), "failure_reason": (reg or {}).get("reason")}
-        if any(fv.get(k) != v for k, v in patch.items()):
-            out["records"][r["id"]] = patch
-        if reg and reg.get("sample_mismatch"):
-            out["findings"].append({"record_id": r["id"], "path": "cells", "code": "sample_mismatch", "severity": "warn",
-                                    "message": f"N achieved {reg['n_obs_achieved']} against N printed {reg['n_obs_published']}"})
-    by_rid = {r["field_values"].get("regression_id"): r for r in tables}
-    for row in g["rows"]:
-        if row["verdict"] == "match":
-            continue
-        r = by_rid.get(row["regression_id"])
-        if r is None:
-            continue
-        cells = r["field_values"].get("cells") or []
-        i = next((k for k, c in enumerate(cells) if c.get("row_index") == row["row_index"]), None)
-        path = f"cells[{i}].numeric_value" if i is not None else "cells"
-        if row["verdict"] == "missing":
-            msg = f"{row['row_label'] or row['row_type']}: published {row['published']}, no value reproduced"
-        else:
-            msg = f"{row['row_label'] or row['row_type']}: published {row['published']}, reproduced {row['reproduced']:.6g} (tolerance {row['tolerance']:.3g})"
-        out["findings"].append({"record_id": r["id"], "path": path, "code": f"cell_{row['verdict']}",
-                                "severity": {"sign_flip": "error", "mismatch": "warn", "missing": "info"}[row["verdict"]], "message": msg})
-    n_cells = sum(x["n_cells"] for x in per_reg.values()); n_match = sum(x["n_match"] for x in per_reg.values())
-    out["paper"] = {"reproduced_total": len(targets), "reproduced_ok": sum(1 for x in per_reg.values() if x["status"] == "ok"),
-                    "n_cells_graded": n_cells, "n_cells_matched": n_match, "match_rate": (n_match / n_cells) if n_cells else None,
-                    "n_sign_flips": sum(x["n_sign_flip"] for x in per_reg.values()),
-                    "sample_mismatches": sum(1 for x in per_reg.values() if x["sample_mismatch"]),
-                    "scale_note": g["scale_note"] or None}
-    ctx.log(f"grade: {n_match}/{n_cells} cells at printed precision over {len(per_reg)} regressions; "
-            f"sign flips {out['paper']['n_sign_flips']}" + (f"; {g['scale_note']}" if g["scale_note"] else ""))
-    return out
-
-
 def registrations() -> dict[str, dict]:
     return {
         "headlines": {"kind": "compute", "label": "Headline regressions by the claim chain", "produces": "fields",
                       "reads": ["claims"], "fn": headlines},
-        "grade": {"kind": "compute", "label": "Grade the reproduced values at printed precision", "produces": "fields",
-                  "reads": ["reproduced"], "params": {"apply_scale": {"type": "boolean", "default": True}}, "fn": grade},
     }

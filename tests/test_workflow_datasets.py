@@ -146,7 +146,15 @@ def test_a_workflow_dataset_made_from_scratch_fills_its_roles_from_the_page(monk
     assert c.get(f"/api/workflow-runs/{run['id']}", headers=H).json()["status"] == "running"
     for step in ("tables", "claims"):
         view = c.post(f"/api/workflow-runs/{run['id']}/complete", headers=H, json={"step_id": step}).json()
-    assert view["status"] == "done" and {j["step_id"] for j in view["papers"]} == {"tables", "claims"} and len(view["papers"]) == 3, view["status"]
+    assert view["status"] == "done" and {j["step_id"] for j in view["papers"]} == {"tables", "claims", "headlines"}, view["status"]
+    # the headline step reads the claims document of the same PDF. Here no tables paper has one (e1 has no claims at all, and
+    # e0's claims file came with another copy of the PDF), so both are left as they are — their jobs cancelled, not failed —
+    # and neither the step nor the run waits for a file that will not come
+    head = {j["pdf_sha256"]: (j["status"], j["error"]) for j in view["papers"] if j["step_id"] == "headlines"}
+    assert [st for st, _ in head.values()] == ["cancelled", "cancelled"] and len(view["papers"]) == 5, head
+    assert {e for _, e in head.values()} == {"nothing to read: no claims document for this paper"}
+    hs = next(s for s in view["steps"] if s["step_id"] == "headlines")
+    assert hs["status"] == "done" and hs["outputs"]["n_papers"] == 0 and len(hs["outputs"]["nothing_to_read"]) == 2 and hs["outputs"]["failed"] == []
     # a second run over what the datasets hold (nothing uploaded): the joint review covers every paper of both sides,
     # the panel offers the review, the gate holds the release until it is done
     run2 = c.post(f"/api/datasets/{wd['id']}/workflow/runs", headers=H, json={}).json()

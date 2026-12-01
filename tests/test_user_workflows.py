@@ -23,7 +23,7 @@ from test_workflows import _pdf, _result, _skip
 from paperlens import presets, records, user_workflows, workflows
 from paperlens import workflow_spec as ws
 
-PIN = "econ-regression-tables@67780825"
+PIN = "econ-regression-tables@f4c44d40"
 SPEC = {"format": 1, "id": "mine", "meta": {"title": "Mine", "tagline": "a workflow of my own"},
         "steps": [{"id": "tables", "kind": "extract", "preset": PIN, "source": "supplied"},
                   {"id": "contract", "kind": "check", "check": "schema", "over": ["tables"]},

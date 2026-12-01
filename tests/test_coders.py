@@ -35,12 +35,12 @@ def _account(tag: str):
 
 
 def _dataset_with_papers(owner, n: int = 2) -> tuple[str, list[str]]:
-    ds = owner.post("/api/datasets", json={"title": "Coded", "schema_id": "econ-regression-tables@67780825", "visibility": "private"}).json()["id"]
+    ds = owner.post("/api/datasets", json={"title": "Coded", "schema_id": "econ-regression-tables@f4c44d40", "visibility": "private"}).json()["id"]
     docs = []
     for i in range(n):
         pdf = _pdf(f"cd{i}-{uuid.uuid4().hex[:4]}")
         r = owner.post("/api/ingest-pdf", files={"pdf": (f"cd{i}.pdf", pdf, "application/pdf")},
-                       data={"result": json.dumps(_result(f"cd{i}", n=2)), "schema_id": "econ-regression-tables@67780825", "dataset_id": ds})
+                       data={"result": json.dumps(_result(f"cd{i}", n=2)), "schema_id": "econ-regression-tables@f4c44d40", "dataset_id": ds})
         assert r.status_code == 200, r.text
         docs.append(r.json()["document_id"])
     return ds, docs

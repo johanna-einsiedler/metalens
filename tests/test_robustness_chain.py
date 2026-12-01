@@ -1,7 +1,9 @@
-"""The robustness chain: a project's deterministic steps (rendered from its package) run inside a
-workflow over three supplied datasets — the headline rule from the claims and the grading of the
-re-estimation, both written on the tables through the audited path; a compute's ``reads`` naming
-data steps; chains installed beside the engine. The run skips without Postgres."""
+"""The robustness chain: a project's deterministic steps (rendered from its package) run inside the
+economics workflow over its two supplied datasets — the headline rule from the claims, written on
+the tables through the audited path; the verdict of the re-estimation arriving with the tables
+(graded in the pipeline by the same package: the re-estimated values are no Metalens dataset); a
+compute's ``reads`` naming data steps; chains installed beside the engine. The run skips without
+Postgres."""
 from __future__ import annotations
 
 import copy
@@ -51,6 +53,14 @@ def test_grading_at_printed_precision_sign_never_ignored_scale_recorded() -> Non
     assert RC.reproduction_of({"status": "ok", "n_cells": 4, "n_match": 4, "n_sign_flip": 0}) == "match"
     assert RC.reproduction_of({"status": "ok", "n_cells": 4, "n_match": 2, "n_sign_flip": 0}) == "partial"
     assert RC.closeness(g["rows"])["within_5pct"] == 1
+    # the same grading as the fields of the tables contract: what the pipeline's export writes into the tables file
+    rf = RC.reproduction_fields(truth + [{"regression_id": "T1::_::C2", "cells": []}], targets)
+    assert rf["records"]["T1::_::C1"] == {"reproduction": "sign_flip", "cells_graded": 3, "cells_matched": 1, "sign_flips": 1,
+                                          "sample_mismatch": True, "failure_reason": None}
+    assert rf["records"]["T1::_::C2"]["reproduction"] == "not_returned" and rf["records"]["T1::_::C2"]["cells_graded"] == 0   # a column the re-estimation did not answer for
+    assert rf["paper"] == {"reproduced_total": 1, "reproduced_ok": 1, "n_cells_graded": 3, "n_cells_matched": 1, "match_rate": 1 / 3,
+                           "n_sign_flips": 1, "sample_mismatches": 1, "scale_note": None}
+    assert rf["grade"]["per_reg"] == g["per_reg"]
 
 
 def test_the_headline_rule_reads_the_same_on_the_pipeline_files_and_on_the_import() -> None:
@@ -86,29 +96,35 @@ def test_an_installed_chain_registers_through_the_environment_and_never_shadows_
     try:
         reg = chains.load()
         assert "ext.touch" in reg and reg["ext.touch"]["base_dir"] == ext and reg["ext.touch"]["produces"] == "fields"
-        assert "_demo.mark" in reg and "robustness.grade" in reg and "robustness.headlines" in reg
+        assert "_demo.mark" in reg and "robustness.headlines" in reg
+        assert "robustness.grade" not in reg                     # the grading runs in the pipeline: nothing in Metalens holds the re-estimated values
     finally:
         monkeypatch.delenv("PAPERLENS_CHAINS"); chains.reset(); chains.load()
 
 
-def test_the_robustness_workflows_validate_and_a_compute_may_read_a_data_step() -> None:
+def test_the_economics_workflows_validate_and_a_compute_may_read_a_data_step() -> None:
     wf = workflows.load_all()
-    for wid in ("robustness", "robustness-regressions", "robustness-claims"):
+    for wid in ("econ", "econ-regressions", "econ-claims"):
         errs, _ = ws.validate(wf[wid]); assert errs == [], (wid, errs)
-    spec = wf["robustness"]
+    spec = wf["econ"]
     by = ws.steps_by_id(spec)
-    assert by["headlines"]["reads"] == ["claims"] and by["grade"]["reads"] == ["reproduced"] and by["grade"]["edits"] == "tables"
-    bad = json.loads(json.dumps(spec)); next(s for s in bad["steps"] if s["id"] == "grade")["reads"] = ["joint"]
+    assert [s["id"] for s in spec["steps"]] == ["tables", "claims", "headlines", "contract_tables", "numbers", "contract_claims", "links", "joint", "flips", "release"]
+    assert by["headlines"]["reads"] == ["claims"] and by["headlines"]["edits"] == "tables" and by["release"]["gate"] == ["tables", "claims", "joint"]
+    assert ws.roles(spec).keys() == {"tables", "claims"}                             # two datasets: the re-estimation is none of them
+    # the sign-flip review is routed by a total the tables carry, holds nothing, and names no number of coders: a workflow step
+    # that did would make the one person of a local installation a coder, and the joint review theirs alone
+    assert by["flips"]["where"] == {"paper_metadata.n_sign_flips": {"gt": 0}} and by["flips"]["blocks"] == "none" and "coders" not in by["flips"]
+    bad = json.loads(json.dumps(spec)); next(s for s in bad["steps"] if s["id"] == "headlines")["reads"] = ["joint"]
     assert any("is not an earlier pass step or data step" in e for e in ws.validate(bad)[0])
-    bad = json.loads(json.dumps(spec)); next(s for s in bad["steps"] if s["id"] == "grade")["reads"] = ["claims"]
-    assert any("does not read 'claims'" in e for e in ws.validate(bad)[0])          # the registration says what it reads
+    bad = json.loads(json.dumps(spec)); next(s for s in bad["steps"] if s["id"] == "headlines")["reads"] = ["tables"]
+    assert any("does not read 'tables'" in e for e in ws.validate(bad)[0])          # the registration says what it reads
 
 
-# ── the run ────────────────────────────────────────────────────────────────────────────────
+# ── the run ──────────────────────────────────────────────────────────────────────────────────
 
-def _reproduced(tables: dict) -> dict:
-    """Re-estimation results for the two columns of ``tables``: the first reproduces every withheld
-    cell exactly, the second flips the sign of its coefficient and leaves the other statistic out."""
+def _targets(tables: dict) -> list[dict]:
+    """Re-estimation results for the two columns of ``tables``, as the pipeline holds them: the first reproduces every
+    withheld cell exactly, the second flips the sign of its coefficient and leaves the other statistic out."""
     targets = []
     for i, r in enumerate(tables["regressions"]):
         cells, n_obs = [], None
@@ -125,33 +141,35 @@ def _reproduced(tables: dict) -> dict:
             cells.append({"row_index": c["row_index"], "col_index": 0, "raw_text": repr(v), "numeric_value": v})
         targets.append({"regression_id": r["regression_id"], "status": "ok", "method": "stata", "reason": None, "detail": None,
                         "n_obs": n_obs, "do_file": "main.do", "command": "regress y x", "spec_id": f"spec{i}", "cells": cells})
-    return {"paper_metadata": {**tables["paper_metadata"], "run_id": "test-run", "model": "m", "stata_version": "19", "n_targets": len(targets), "n_changes": 0},
-            "targets": targets, "evidence": []}
+    return targets
 
 
-def test_the_robustness_workflow_writes_headlines_and_grades_on_the_tables(monkeypatch) -> None:
+def test_the_economics_workflow_writes_the_headlines_and_keeps_the_uploaded_verdict(monkeypatch) -> None:
     if not _db_ok():
         pytest.skip("no Postgres")
     _force_local(monkeypatch)
     conn = records.connect(); records.init_db(conn)
     sess = f"rob-{uuid.uuid4().hex[:6]}"
     c, H = _client(sess)
-    ds_t, _doc0 = _seed(conn, _result("p0", n=1), "robustness-regressions", sess)
-    r = c.post("/api/workflow-datasets", headers=H, json={"workflow": "robustness", "datasets": {"tables": ds_t}})
+    ds_t, _doc0 = _seed(conn, _result("p0", n=1), "econ-regression-tables", sess)
+    r = c.post("/api/workflow-datasets", headers=H, json={"workflow": "econ", "datasets": {"tables": ds_t}})
     assert r.status_code == 200, r.text
-    wd = r.json(); assert wd["workflow"].startswith("robustness@")
-    roles = {}
-    for role in ("claims", "reproduced"):
-        g = c.post(f"/api/datasets/{wd['id']}/group/link", headers=H, json={"role": role, "create": True}).json()
-        roles[role] = g["roles"][role]["dataset_id"]
+    wd = r.json(); assert wd["workflow"].startswith("econ@")
+    g = c.post(f"/api/datasets/{wd['id']}/group/link", headers=H, json={"role": "claims", "create": True}).json()
+    assert set(g["roles"]) == {"tables", "claims"}
     panel = c.get(f"/api/datasets/{wd['id']}/workflow", headers=H).json()
     by = {s["id"]: s for s in panel["steps"]}
-    assert by["reproduced"]["dataset_id"] == roles["reproduced"] and by["headlines"]["kind"] == "compute" and by["grade"]["kind"] == "compute"
-    # the run: one new paper, three uploads, the computes run as the uploads close
+    assert by["headlines"]["kind"] == "compute" and "grade" not in by and "reproduced" not in by
+    # the run: one new paper, two uploads; the tables file carries the verdict of the pipeline's re-estimation, written by the
+    # export with the package's own grading; the headline step runs as the uploads close
     pdf = _pdf("w1"); sha = _sha(pdf)
     run = c.post(f"/api/datasets/{wd['id']}/workflow/runs", headers=H, json={"new_pdfs": [{"sha256": sha, "filename": "w1.pdf"}]}).json()
     assert run["status"] == "running" and run["now"]["phase"] == "waiting for uploads"
     tables = _result("w1", n=2)
+    rf = RC.reproduction_fields(tables["regressions"], _targets(tables))
+    for e in tables["regressions"]:
+        e.update(rf["records"][e["regression_id"]])
+    tables["paper_metadata"].update(rf["paper"])
     claims = copy.deepcopy(CLAIMS); claims["paper_metadata"]["doi"] = "10.1/w1"; claims["paper_metadata"]["title"] = "Paper w1"
     cl = claims["claims"][0]; cl["type"] = "edge"
     first = tables["regressions"][0]
@@ -159,20 +177,18 @@ def test_the_robustness_workflow_writes_headlines_and_grades_on_the_tables(monke
                           column=first["column"], carries_stated_number=True)]
     for other in claims["claims"][1:]:
         other["results"] = []
-    rep = _reproduced(tables)
-    for step, doc in (("tables", tables), ("claims", claims), ("reproduced", rep)):
+    for step, doc in (("tables", tables), ("claims", claims)):
         r = c.post("/api/ingest-pdf", headers=H, files={"pdf": ("w1.pdf", pdf, "application/pdf")},
                    data={"result": json.dumps(doc), "run_id": run["id"], "step_id": step})
         assert r.status_code == 200, (step, r.text)
     view = c.get(f"/api/workflow-runs/{run['id']}", headers=H).json()
     s_by = {s["step_id"]: s for s in view["steps"]}
-    # the computes ran as the third upload landed; the joint review holds only the release, so the run is done
+    # the compute ran as the second upload landed; the joint review holds only the release, so the run is done
     assert view["status"] == "done", (view["status"], view.get("error"), [(k, v["status"], v.get("error")) for k, v in s_by.items()],
                                       [(p["step_id"], p["status"], p["error"]) for p in view["papers"] if p.get("error")])
-    assert s_by["headlines"]["status"] == "done" and s_by["grade"]["status"] == "done"
+    assert s_by["headlines"]["status"] == "done"
     assert s_by["headlines"]["outputs"]["n_papers"] == 1 and s_by["headlines"]["outputs"]["edited_records"] == 2 and s_by["headlines"]["outputs"]["findings"] == 0
-    assert s_by["grade"]["outputs"]["n_papers"] == 1 and s_by["grade"]["outputs"]["edited_records"] == 2 and s_by["grade"]["outputs"]["findings"] == 2
-    # the tables document of the new paper carries the headline and the reproduction verdicts, the paper its totals
+    # the tables document of the new paper carries the headline the step wrote and the verdict it came with, the paper its totals
     docs = c.get("/api/documents", headers=H, params={"dataset": ds_t}).json()["documents"]
     did = next(d["document_id"] for d in docs if (d.get("title") or "").endswith("w1") or d.get("filename") == "w1.pdf")
     v = c.get(f"/api/documents/{did}/view", headers=H).json()
@@ -187,16 +203,18 @@ def test_the_robustness_workflow_writes_headlines_and_grades_on_the_tables(monke
     assert pm["n_headline"] == 1 and pm["n_main_links"] == 1 and pm["n_main_unlinked"] == 0
     assert pm["reproduced_total"] == 2 and pm["reproduced_ok"] == 2 and pm["n_sign_flips"] == 1 and pm["sample_mismatches"] == 0
     assert pm["n_cells_graded"] == c1["cells_graded"] + c2["cells_graded"] and 0 < pm["match_rate"] < 1
-    # every edit is an audited correction by the engine; the cells that did not reproduce are findings
+    # the headline edits are audited corrections by the engine; the verdict is data as uploaded, and nothing in the run graded anything
     ev = conn.execute("""SELECT DISTINCT ve.verifier_kind, ve.status, ve.notes FROM verification_event ve JOIN record r ON r.id = ve.record_id
                          WHERE r.document_id = %s::uuid""", (did,)).fetchall()
-    assert set(ev) == {("engine", "corrected", "compute:robustness.headlines"), ("engine", "corrected", "compute:robustness.grade")}
-    codes = conn.execute('SELECT "check", code, count(*) FROM workflow_finding WHERE run_id = %s::uuid GROUP BY 1, 2', (run["id"],)).fetchall()
-    by_code = {(ck, code): n for ck, code, n in codes}
-    assert by_code.get(("robustness.grade", "cell_sign_flip")) == 1 and by_code.get(("robustness.grade", "cell_missing")) == 1
-    # the joint review holds the release (the new paper's two columns and two claims); the paper with a sign
-    # flip is routed to the flips review (its two columns), which never holds it
+    assert set(ev) == {("engine", "corrected", "compute:robustness.headlines")}
+    assert conn.execute('SELECT count(*) FROM workflow_finding WHERE run_id = %s::uuid AND "check" LIKE %s', (run["id"], "robustness.%")).fetchone()[0] == 0
+    # the joint review holds the release (the new paper's two columns and two claims); the paper with a sign flip is routed to
+    # the flips review (its two columns), which never holds it
     joint, flips = s_by["joint"]["review"], s_by["flips"]["review"]
     assert joint["total"] == 4 and joint["satisfied"] is False and joint["blocks"] == "release", joint
     assert s_by["flips"]["status"] == "done" and flips["total"] == 2 and flips["blocks"] == "none", flips
+    # and the joint worklist is the owner's, whole: no step of the workflow made them a coder of their own project
+    q = c.get(f"/api/workflow-runs/{run['id']}/queue/joint", headers=H).json()
+    assert q["joint"] and len(q["documents"]) == 2 and q["progress"]["papers"] == 1 and len(q["items"]) == 4, q["progress"]
+    assert conn.execute("SELECT count(*) FROM dataset_coder WHERE dataset_id = ANY(%s::uuid[])", ([ds_t, g["roles"]["claims"]["dataset_id"], wd["id"]],)).fetchone()[0] == 0
     conn.close()

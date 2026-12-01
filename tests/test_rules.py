@@ -25,7 +25,7 @@ from paperlens import checks, presets, records, rules
 from paperlens import workflow_spec as ws
 
 ECON = presets.load_all()["econ-regression-tables"]
-PIN = "econ-regression-tables@67780825"
+PIN = "econ-regression-tables@f4c44d40"
 
 
 def _reg(tag: str, **over) -> dict:

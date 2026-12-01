@@ -26,7 +26,7 @@ from paperlens import checks, records, releases, workflows
 from paperlens import workflow_spec as ws
 
 SPEC = {"format": 1, "id": "prel", "meta": {"title": "Released as one"},
-        "steps": [{"id": "tables", "kind": "extract", "dataset": "tables", "preset": "econ-regression-tables@67780825", "source": "supplied"},
+        "steps": [{"id": "tables", "kind": "extract", "dataset": "tables", "preset": "econ-regression-tables@f4c44d40", "source": "supplied"},
                   {"id": "claims", "kind": "extract", "dataset": "claims", "preset": "register-claims@f7387875", "source": "supplied"},
                   {"id": "numbers", "kind": "check", "check": "regression-cells", "over": ["tables"], "on_fail": "note"},
                   {"id": "coding", "kind": "review", "label": "Code the tables", "over": ["tables"], "mode": "all", "unit": "paper", "coders": 1}]}

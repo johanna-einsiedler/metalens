@@ -117,7 +117,7 @@ def test_a_group_runs_both_sides_reviews_them_together_and_releases_as_one(monke
     # one run from the tables side: a new paper's two files go into their own datasets
     pdf = _pdf("g1")
     run = c.post(f"/api/datasets/{ds_t}/workflow/runs", headers=H, json={"new_pdfs": [{"sha256": _sha(pdf), "filename": "g1.pdf"}]}).json()
-    assert run["status"] == "running" and {j["step_id"] for j in run["papers"]} == {"tables", "claims"}
+    assert run["status"] == "running" and {j["step_id"] for j in run["papers"]} == {"tables", "claims", "headlines"}   # the headline step works paper by paper too
     tables_doc = _result("g1", n=2)
     claims_doc = copy.deepcopy(CLAIMS); claims_doc["paper_metadata"]["doi"] = "10.1/g1"; claims_doc["paper_metadata"]["title"] = "Paper g1"
     r = c.post("/api/ingest-pdf", headers=H, files={"pdf": ("g1.pdf", pdf, "application/pdf")},

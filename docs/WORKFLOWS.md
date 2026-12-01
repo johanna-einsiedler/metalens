@@ -35,7 +35,7 @@ the editor and is saved like any other. Nothing is stamped by a proposal.
  "card": {"file": "econ-regressions.card.md"},
  "dataset": {"unit": "paper", "key": "pdf_sha256"},
  "steps": [
-  {"id": "tables",   "kind": "extract", "preset": "econ-regression-tables@67780825", "source": "supplied"},
+  {"id": "tables",   "kind": "extract", "preset": "econ-regression-tables@f4c44d40", "source": "supplied"},
   {"id": "contract", "kind": "check", "check": "schema", "over": ["tables"], "on_fail": "note"},
   {"id": "review",   "kind": "review", "over": ["tables"], "mode": "all", "unit": "entry", "blocks": "release"},
   {"id": "release",  "kind": "release", "gate": ["tables", "review"]}]}
@@ -592,18 +592,25 @@ A step of kind `compute` runs a chain's registered deterministic code per paper,
  "preset": "genai-work-extraction@ddf3b7fd", "dataset": "extraction"}
 {"id": "route", "kind": "compute", "fn": "genai_work.route", "edits": "extraction", "writes": ["paper.routed", "paper.route_reasons"],
  "findings": ["record"], "params": {"threshold": 6}}
-{"id": "grade", "kind": "compute", "fn": "robustness.grade", "edits": "tables", "reads": ["reproduced"],
- "writes": ["reproduction", "cells_graded", "cells_matched", "sign_flips", "sample_mismatch", "failure_reason", "paper.match_rate", "…"]}
+{"id": "headlines", "kind": "compute", "fn": "robustness.headlines", "edits": "tables", "reads": ["claims"],
+ "writes": ["headline", "n_main", "main_of", "pointed", "paper.n_headline", "…"]}
 ```
 
 `reads` names earlier pass steps (the pass's name is the key of `ctx.read`) and earlier DATA steps —
-an extract step, a compute that makes documents — by their step id: `ctx.read("reproduced")` is
+an extract step, a compute that makes documents — by their step id: `ctx.read("claims")` is
 that step's document for the paper in the shape of the one the compute edits (`{document_id,
 records: [{id, entry_index, field_values}], paper_metadata}`), so a compute can write on one
-dataset of a group what another says about the same paper (the robustness workflow's `headlines`
-reads the claims, its `grade` the re-estimations, both edit the tables). The compute's registration
-declares the names it reads; a data read waits for the step's document the way a pass read waits
-for the output, and fails the paper when that step failed for it.
+dataset of a group what another says about the same paper (the economics workflow's `headlines`
+reads the claims and edits the tables: which columns carry a main estimate of a stated claim).
+The compute's registration declares the names it reads; a data read waits for the step's document
+the way a pass read waits for the output, and fails the paper when that step failed for it.
+
+A paper may have nothing in a data step the compute reads: tables uploaded without a claims file,
+or the two files uploaded with different copies of the PDF (the sides of a paper are paired by the
+PDF's hash). The steps before a compute are finished when it runs, so such a paper is left as it is:
+its job is cancelled with `nothing to read: no <step> document for this paper`, the step's outputs
+name it (`nothing_to_read`), and neither the step nor the run waits or fails over it. A compute
+that edits a data step and finds no paper of the run there is done at once.
 
 A compute that PRODUCES documents (`preset`, an optional `dataset` role) builds one document per
 paper from the outputs of the passes it `reads` (`ctx.read`, `ctx.pages`, `ctx.paper`,
@@ -790,11 +797,18 @@ A workflow leaves the page in its file: `meta.hidden: true` takes it off `/workf
 the pickers (New project, a dataset's "Add to a workflow"). Its id, its contract (the flag is not
 part of it) and its card page stay, a project declared on it runs on, and `POST /api/projects`
 still makes one by id. Four are listed: `genai-work-chain`, `masem`, `masem-indirect` and `econ`.
-Taken down: `genai-work` (the chain replaced it), `robustness` (the three-dataset workflow of the
-Robustness-at-Scale project, run by id) and the single-dataset ones (`econ-regressions`,
-`econ-claims`, `robustness-regressions`, `robustness-claims`). The `robustness*` files are
-rendered from the pipeline's repository (`metalens/workflows/`), so their flag is set there.
-`tests/test_workflow_spec.py` holds the list.
+Taken down: `genai-work` (the chain replaced it) and the single-dataset economics ones
+(`econ-regressions`, `econ-claims`). `tests/test_workflow_spec.py` holds the list.
+
+The economics files — `econ*.json` with their cards, and the presets `econ-regression-tables`,
+`register-claims` and `register-tables` — are rendered from the Robustness-at-Scale project's
+repository (its `metalens/` folder, `sync/render.py`), byte for byte: a change is made there. They
+carry what the `robustness*` workflows and the `robustness-regressions` preset held until
+December 2026; those ids are gone (a document made under `robustness-regressions` resolves to
+`econ-regression-tables`, the same data contract). The re-estimated values of that project are no
+Metalens dataset: the tables arrive with its verdict on each column (`reproduction`,
+`cells_matched` of `cells_graded`, `sign_flips`), graded in the pipeline by the chain package's
+`reproduction_fields`.
 
 ## Provenance
 

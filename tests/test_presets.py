@@ -16,7 +16,9 @@ from paperlens import preset_spec as ps, presets  # noqa: E402
 
 def test_all_presets_discovered() -> None:
     assert set(presets.load_all()) == {"masem-direct", "masem-indirect", "summarize", "human-ai-collab", "register-claims", "register-tables", "econ-regression-tables",
-                                       "genai-work-extraction", "robustness-regressions", "reproduced-regressions"}
+                                       "genai-work-extraction"}
+    # the robustness tables preset is the economics one now (the same contract under one id); documents made under the old id resolve
+    assert presets.get("robustness-regressions")["id"] == "econ-regression-tables" and "reproduced-regressions" in presets.ADAPTER_ONLY_IDS
 
 
 def test_schema_row_carries_spec_and_legacy_grammar() -> None:

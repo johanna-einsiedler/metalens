@@ -771,7 +771,7 @@ def test_sheet_lays_a_table_field_out_as_printed() -> None:
         assert sh["field"] == "cells" and sh["value"] == "raw_text" and sh["refers_to"] == "refers_to"
         assert sh["group"] == ["table_number"] and sh["panel"] == "panel" and sh["target"] == "target_regressors"
         assert disp["locate"]["cells"] == {"anchor_fields": ["row_label"]}
-        assert [t["id"] for t in disp["tabs"]] == ["cells", "spec"] and disp["tabs"][1]["fields"][:2] == ["outcome_variable", "target_regressors"]
+        assert [t["id"] for t in disp["tabs"]][:2] == ["cells", "spec"] and disp["tabs"][1]["fields"][:2] == ["outcome_variable", "target_regressors"]
         assert set(disp["hidden"]) == {"regression_id", "table_number", "table_title", "panel", "column", "column_label"}
     # hidden fields are in no tab without a warning; the layout keys never touch the schema id
     hid = copy.deepcopy(doc); hid["display"]["hidden"] = ["col"]; hid["display"]["sheet"]["panel"] = "col"
