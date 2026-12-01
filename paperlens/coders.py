@@ -269,9 +269,12 @@ def verify(conn: psycopg.Connection, record_id: str, coder_user_id: str, *, stat
     return {"id": eid, "record_id": record_id, "status": status, "verifier_kind": "coder", "coding": True}
 
 
-def set_paper_fields(conn: psycopg.Connection, document_id: str, coder_user_id: str, fields: dict) -> dict:
+def set_paper_fields(conn: psycopg.Connection, document_id: str, coder_user_id: str, fields: dict | None, *,
+                     patch: list | None = None) -> dict:
     """A coder's values for declared paper-level fields, in their coding (started from the
-    document's paper metadata as stored); logs a document-level coding event with the diff."""
+    document's paper metadata as stored): ``fields`` replaces whole values, ``patch`` sets single
+    cells on the coding as stored (``records.paper_edit``). Logs a document-level coding event
+    with the diff."""
     row = conn.execute("SELECT paper_metadata_raw FROM extraction_document WHERE id = %s::uuid", (document_id,)).fetchone()
     if row is None:
         raise KeyError(document_id)
@@ -281,22 +284,14 @@ def set_paper_fields(conn: psycopg.Connection, document_id: str, coder_user_id: 
         own = conn.execute("SELECT paper_metadata FROM document_coding WHERE document_id = %s::uuid AND coder_user_id = %s::uuid FOR NO KEY UPDATE",
                            (document_id, coder_user_id)).fetchone()
         raw = copy.deepcopy(own[0] if own and isinstance(own[0], dict) else (row[0] if isinstance(row[0], dict) else {}))
-        diff = []
-        fields = copy.deepcopy(fields or {})
-        contract.ensure_row_ids(fields)
-        for name, value in fields.items():
-            if raw.get(name) == value:
-                continue
-            diff.append({"field_path": f"paper_metadata.{name}", "original_value": contract.strip_row_ids(raw.get(name)),
-                         "final_value": contract.strip_row_ids(value)})
-            raw[name] = value
+        diff = records.paper_edit(raw, fields, patch)
         if diff:
             conn.execute("UPDATE document_coding SET paper_metadata = %s, updated_at = %s WHERE document_id = %s::uuid AND coder_user_id = %s::uuid",
                          (Json(raw), _now(), document_id, coder_user_id))
             conn.execute("""INSERT INTO coding_event (id, coder_user_id, record_id, document_id, status, diff)
                             VALUES (%s::uuid, %s::uuid, NULL, %s::uuid, 'corrected', %s)""",
                          (_new_id(), coder_user_id, document_id, Json(diff)))
-    return {"paper_metadata": raw, "changed": [d["field_path"].split(".", 1)[1] for d in diff], "coding": True}
+    return {"paper_metadata": raw, "changed": records.paper_fields_changed(diff), "coding": True}
 
 
 def events(conn: psycopg.Connection, record_id: str, coder_user_id: str) -> list[dict]:
