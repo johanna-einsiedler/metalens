@@ -26,6 +26,7 @@ let STAGE = 0;                                           // the staged layout: w
 let STAGE_CUR = 0, STAGE_KEY = "", STAGE_ITEMS = [], STAGE_SHOWN = "", STAGE_GO = 0;   // its cursor over the stage's items, per paper and stage
 let MARKING = false;                                     // the coder's highlighter: a click on a page marks the sentence under it
 const CHAIN_EDIT = new Set();                            // single claims flipped to the editable field card
+const CLAIM_ALL = new Set();                             // claims shown with every result under a table (as a rule: that table's only)
 let AUX = { dataset: null, cross: null, concepts: null, companion: null };   // per dataset: cross-check verdicts, concept ids, the companion dataset (chain layout)
 let PAPER = null;                                        // this paper's documents across presets (the strip above the panel) — /paper-documents
 let JOINT = null;                                        // a joint workflow: the open paper's other side (its claims), reviewed on the same page —
@@ -960,7 +961,8 @@ function docSubList() {
   return `<div class="docsub">` + (paperPanelHasContent() ? item("paper", "📄 Paper", "") : "")
     + (groups ? groups.map((g) => item(g.open, `${g.label} · ${g.done} of ${g.n} verified`, g.status, g.active, `${g.label} ${g.done}/${g.n}`)).join("")
              : ordered.map(({ rec, i }) => item(i, entryTitle(VM, rec, i), rec.verification_status)).join(""))
-    + (JOINT && looseClaims().length ? item("claims", "Claims without a table", looseClaims().every(isReviewed) ? "verified" : "", PANEL_SEL === "claims") : "") + `</div>`;
+    + (JOINT && jointRecs().length ? item("claims", `All claims · ${jointRecs().filter(isReviewed).length} of ${jointRecs().length} reviewed`, jointRecs().every(isReviewed) ? "verified" : "",
+        PANEL_SEL === "claims", `All claims ${jointRecs().filter(isReviewed).length}/${jointRecs().length}`) : "") + `</div>`;
 }
 
 // "Experiment PRISMA · Appraise systematic reviews …" → "Experiment PRISMA" for the narrow sidebar
@@ -1490,7 +1492,7 @@ function renderPanel() {
     if (PANEL_SEL === null) PANEL_SEL = TRIAGE === "order" && paperTab ? "paper" : orderedEntries(VM, EV, recs, TRIAGE, DATA.issues, DATA.findings)[0].i;
     if (PANEL_SEL === "paper" && !paperTab) PANEL_SEL = orderedEntries(VM, EV, recs, TRIAGE, DATA.issues, DATA.findings)[0].i;
     renderEntryNav(panel, recs);
-    if (PANEL_SEL === "claims" && JOINT) { renderLooseClaims(panel); setContextEvidence(null); }
+    if (PANEL_SEL === "claims" && JOINT) { renderClaimsOverview(panel); setContextEvidence(null); }
     else if (PANEL_SEL === "paper" || !recs[PANEL_SEL]) { renderPaperPanel(panel); setContextEvidence(null); }
     else { renderEntryCard(panel, recs[PANEL_SEL]); setContextEvidence(EV.byRecord.get(recs[PANEL_SEL].id) || []); }
   } else {
@@ -1525,8 +1527,7 @@ function renderEntryNav(panel, recs) {
         + (g.needs && g.status !== "verified" ? `<span class="needs">${g.needs}</span>` : "")
         + (nc ? `<span class="jc-n">${nc} claim${nc === 1 ? "" : "s"}</span>` : "") + `</button>`;
     }).join("")
-      + (JOINT && looseClaims().length ? `<button class="rnav-tab${PANEL_SEL === "claims" ? " active" : ""}" data-sel="claims" title="claims of this paper whose results cite no table of it (a figure, the text)">`
-        + `Claims without a table<span class="dt-n">${looseClaims().filter(isReviewed).length}/${looseClaims().length}</span></button>` : "")
+      + (JOINT && jointRecs().length ? claimsPill() : "")
     : ordered.map(({ rec, i }) => {
       const worst = worstLevel(VM, { ...(rec.confidence || {}), ...Object.assign({}, ...Object.values(rec.child_confidence || {})) });
       const needs = entryNeeds(VM, EV, rec, DATA.issues, DATA.findings);
@@ -1990,8 +1991,13 @@ function jointClaimHtml(c, links) {
     + fields + tables + `</div>`;
 }
 // the links of a claim as drawn: under a table, the results citing that table; else all its results
+// the card of the table a claim is drawn under (the claims sit on a card of their own, beneath it)
+function tableCardOf(el) {
+  const u = el.closest(".jc-under");
+  return u ? document.querySelector(`.tcard[data-rid="${u.dataset.table}"]`) : el.closest(".tcard");
+}
 function claimLinksFor(el, c) {
-  const card = el.closest(".tcard");
+  const card = tableCardOf(el);
   if (card) { const r = (DATA.records || []).find((x) => x.id === card.dataset.rid); if (r) return linksToTable(c, sheetCols(r, sheetSpec())); }
   return claimLinks(c);
 }
@@ -2018,6 +2024,30 @@ function fillClaimSlot(slot, c) {
   withJoint(() => renderChainCard(slot, c, jointRev()));
   postChainCard(slot.lastElementChild, c, new Set(links));
 }
+// Under a table a claim shows the results it takes from that table. Its results in other exhibits
+// (a row naming another table, a figure) are folded away until asked for — CLAIM_ALL remembers the
+// claims opened; a row naming no exhibit yet (just added) stays in sight. Returns the folded links.
+function foldAway(root, c, here, sel, pathOf) {
+  const links = claimLinks(c), open = CLAIM_ALL.has(c.id), away = [];
+  root.querySelectorAll(sel).forEach((row) => {
+    const m = /\[(\d+)\]$/.exec(pathOf(row) || ""), j = m ? +m[1] : -1;
+    if (here.has(j)) row.classList.add("jc-here");
+    else if (links[j] && links[j].where) { row.classList.add("jc-away"); row.hidden = !open; away.push(links[j]); }
+  });
+  root.classList.toggle("jc-allres", open && away.length > 0);
+  return away;
+}
+const wordList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+function awayToggle(root, c, tc, away) {
+  const ex0 = (((jointRev() || {}).results || {}).exhibit || ["source_table"])[0], open = CLAIM_ALL.has(c.id);
+  const names = [...new Set(away.map((l) => String(l.row[ex0] ?? "").trim() || l.where))];
+  const trec = (DATA.records || []).find((y) => y.id === tc.dataset.rid), table = trec ? sheetLabel(trec, sheetSpec()) : "this table";
+  const more = document.createElement("div"); more.className = "jc-more";
+  more.innerHTML = `<button type="button" class="jc-morebtn" title="${open ? "show only what this claim takes from this table" : "this claim also rests on results outside this table — show them here"}">`
+    + (open ? `− only its results in ${esc(table)}` : `＋ ${away.length} more result${away.length === 1 ? "" : "s"} of this claim, in ${esc(wordList(names))}`) + `</button>`;
+  more.firstElementChild.onclick = () => { if (open) CLAIM_ALL.delete(c.id); else CLAIM_ALL.add(c.id); rerenderClaim(root, c); };
+  return more;
+}
 // the chain card, drawn for the partner document, made to live under a table of this one
 function postChainCard(card, c, here) {
   card.classList.add("jc-claim"); card.dataset.rid = c.id;
@@ -2028,10 +2058,18 @@ function postChainCard(card, c, here) {
     b.onclick = (ev) => { ev.stopPropagation(); jumpToEvidence(+b.dataset.page, ids); };
     b.onmouseenter = () => showEvidence(ids); b.onmouseleave = () => hideEvidence(ids);
   });
-  // the results: the rows citing this table marked; a row's column opened in the table above
+  // the results: under a table, those the claim takes from that table — its results in other tables
+  // fold into one line under them ("＋ 2 more results of this claim, in Table 3 and Table A2").
+  // Opened, the table's own are tagged "this table" and the others dimmed. A row's column opens
+  // in the table above (another table's: on that table's card).
+  const tc = tableCardOf(card), away = tc ? foldAway(card, c, here, ".chain-res[data-path]", (row) => row.dataset.path) : [];
+  if (away.length) {
+    const add = card.querySelector(".chain-addres"), rows = card.querySelectorAll(".chain-res[data-path]");
+    const more = awayToggle(card, c, tc, away);
+    if (add) add.parentElement.before(more); else if (rows.length) rows[rows.length - 1].after(more);
+    if (CLAIM_ALL.has(c.id)) card.querySelectorAll(".chain-res.jc-here .chain-line").forEach((ln) => ln.insertAdjacentHTML("afterbegin", `<span class="tag jc-heretag">this table</span> `));
+  }
   card.querySelectorAll(".chain-res[data-path]").forEach((row) => {
-    const m = /\[(\d+)\]$/.exec(row.dataset.path);
-    if (m && here.has(+m[1])) row.classList.add("jc-here");
     const x = JOINT.cross && JOINT.cross.get(`${c.id}|${row.dataset.path}`);
     const idx = x && x.companion_record_id ? (DATA.records || []).findIndex((r) => r.id === x.companion_record_id) : -1;
     if (idx < 0) return;
@@ -2039,7 +2077,7 @@ function postChainCard(card, c, here) {
     const a = document.createElement("a"); a.href = "#"; a.className = "jc-col"; a.textContent = "column ↗"; a.title = "open this column in the table";
     a.onclick = (ev) => {
       ev.preventDefault();
-      const r = DATA.records[idx], S = sheetSpec(), tc = card.closest(".tcard"), mine = tc && (DATA.records || []).find((y) => y.id === tc.dataset.rid);
+      const r = DATA.records[idx], S = sheetSpec(), tc = tableCardOf(card), mine = tc && (DATA.records || []).find((y) => y.id === tc.dataset.rid);
       if (mine && S && sheetKey(mine, S) === sheetKey(r, S)) { selectColumn(tc, r.id); tc.querySelector(".sh-t").scrollIntoView({ block: "start", behavior: "smooth" }); }
       else selectEntry(idx);
     };
@@ -2079,10 +2117,75 @@ async function doDeleteClaim(c) {
 function claimSlots(claims) {
   return claims.map((c) => `<div class="jc-slot" data-rid="${esc(c.id)}"></div>`).join("");
 }
-function jointClaimsHtml(claims, recs) {
-  if (!claims.length) return `<div class="jc-box jc-none muted">No claim of this paper cites this table.</div>`;
+function jointClaimsHtml(claims, recs, table) {
+  const toAll = `<a href="#" class="jc-toall" title="every claim of this paper on one page">all claims ↗</a>`;
+  if (!claims.length) return `<div class="jc-box jc-none muted">No claim of this paper rests on ${esc(table || "this table")}. ${toAll}</div>`;
   const done = claims.filter(isReviewed).length;
-  return `<div class="jc-box"><div class="jc-cap">Claims citing this table <span class="muted">· ${done} of ${claims.length} reviewed</span></div>${claimSlots(claims)}</div>`;
+  return `<div class="jc-box"><div class="jc-cap">Claims resting on ${esc(table || "this table")} <span class="muted">· ${done} of ${claims.length} reviewed</span>${toAll}</div>`
+    + `<div class="jc-lede muted">Each claim shows the coefficients it takes from this table. What it takes from other tables is one click away, under the claim.</div>${claimSlots(claims)}</div>`;
+}
+// the pill of the claims overview: every claim of the paper; those citing no table are reviewed only there
+function claimsPill() {
+  const cs = jointRecs(), loose = looseClaims().length;
+  return `<button class="rnav-tab rnav-claims${PANEL_SEL === "claims" ? " active" : ""}" data-sel="claims" title="every claim of this paper on one page: those resting on a table, and those citing none (a figure, the text), which are reviewed here">`
+    + `All claims<span class="dt-n">${cs.filter(isReviewed).length}/${cs.length}</span>${loose ? `<span class="jc-n">${loose} without a table</span>` : ""}</button>`;
+}
+// Every claim of the paper on one page (the "All claims" pill): first a list to read at a glance —
+// what each claim says, the tables it rests on (a click opens the table), its verdict — then the
+// claims themselves in two groups, those resting on a table and those citing none, each with all
+// its results. A verdict given here is the claim's verdict under its tables too.
+function renderClaimsOverview(panel) {
+  const rv = jointRev() || {}, e = rv.edge || {}, S = sheetSpec(), ex0 = ((rv.results || {}).exhibit || ["source_table"])[0];
+  const all = jointRecs().slice().sort((a, b) => a.entry_index - b.entry_index), looseIds = new Set(looseClaims().map((c) => c.id));
+  const tabled = all.filter((c) => !looseIds.has(c.id)), rest = all.filter((c) => looseIds.has(c.id));
+  const recs = DATA.records || [], idField = JOINT.vm.entries.id_field;
+  const tableAt = (l) => {                                  // the entry that opens the table a result names; -1: no table of this paper
+    let i = l.rid ? recs.findIndex((r) => r.id === l.rid) : -1;
+    if (i < 0 && l.tok && S) i = recs.findIndex((r) => tableToken((r.field_values || {})[(S.group || [])[0]]) === l.tok);
+    return i;
+  };
+  const chips = (c) => {
+    const seen = new Map();
+    for (const l of claimLinks(c)) {
+      const name = String(l.row[ex0] ?? "").trim(); if (!name) continue;
+      const i = tableAt(l), k = i >= 0 && S ? sheetKey(recs[i], S) : `x:${name.toLowerCase()}`;
+      if (!seen.has(k)) seen.set(k, { name: i >= 0 && S ? sheetLabel(recs[i], S) : name, i, n: 0 });
+      seen.get(k).n += 1;
+    }
+    return [...seen.values()].map((t) => (t.i >= 0
+      ? `<button type="button" class="jc-chip" data-sel="${t.i}" title="open ${esc(t.name)} — ${t.n} result${t.n === 1 ? "" : "s"} of this claim">${esc(t.name)}${t.n > 1 ? `<small>×${t.n}</small>` : ""}</button>`
+      : `<span class="jc-chip jc-chipout" title="not among the tables extracted from this paper">${esc(t.name)}</span>`)).join("") || `<span class="muted">no result</span>`;
+  };
+  const typeField = rv.qualifies && rv.qualifies.type;
+  const says = (c) => {                                     // the edge as the claim's card draws it; a claim that is no plain edge says what it is
+    const fv = c.field_values || {}, kind = typeField && fv[typeField] && fv[typeField] !== "edge" ? ` <span class="jc-type">${esc(String(fv[typeField]).replace(/_/g, " "))}</span>` : "";
+    if (e.from && fv[e.from] && fv[e.to]) {
+      const sign = e.sign && fv[e.sign] != null ? ((e.signs || {})[fv[e.sign]] || String(fv[e.sign])) : "";
+      return `${esc(String(fv[e.from]))} <span class="jc-arrow">→</span> ${esc(String(fv[e.to]))}${sign ? ` <span class="jc-sign">${esc(sign)}</span>` : ""}${kind}`;
+    }
+    return `<span class="muted">${esc(String(fv[rv.statement] || entryTitle(JOINT.vm, c, c.entry_index)))}</span>${kind}`;
+  };
+  const line = (c) => { const st = c.verification_status || "unverified";
+    return `<tr data-rid="${esc(c.id)}"><th><a href="#" class="jc-ixgo" title="to this claim, below">${esc(String((idField && (c.field_values || {})[idField]) || shortTitle(entryTitle(JOINT.vm, c, c.entry_index))))}</a></th>`
+      + `<td title="${esc(String((c.field_values || {})[rv.statement] || ""))}">${says(c)}</td><td class="jc-ixtabs">${chips(c)}</td><td><span class="st-dot ${esc(st)}" title="${esc(st)}"></span></td></tr>`; };
+  const rows = (title, cs) => (cs.length ? `<tr class="jc-ixgroup"><th colspan="4">${esc(title)} · ${cs.length}</th></tr>${cs.map(line).join("")}` : "");
+  const group = (title, note, cs) => (cs.length ? `<div class="jc-group"><div class="jc-cap">${esc(title)} <span class="muted">· ${cs.filter(isReviewed).length} of ${cs.length} reviewed</span></div>`
+    + `<div class="jc-lede muted">${esc(note)}</div>${claimSlots(cs)}</div>` : "");
+  const box = document.createElement("div");
+  box.className = "record jc-loose jc-overview";
+  box.innerHTML = `<div class="rectitle">All claims <span class="muted" style="font-weight:400">· ${all.filter(isReviewed).length} of ${all.length} reviewed</span></div>`
+    + (all.length ? `<table class="jc-index"><thead><tr><th>Claim</th><th>What it says</th><th>Rests on</th><th></th></tr></thead><tbody>`
+        + rows("Resting on a table", tabled) + rows("Citing no table", rest) + `</tbody></table>`
+        + group("Claims resting on a table", "Each is also under every table it rests on, with that table's coefficients only. Here: all its results.", tabled)
+        + group("Claims citing no table", "Their results cite a figure or the text, or they have none. They are reviewed here only.", rest)
+      : `<p class="muted">No claims were extracted from this paper.</p>`);
+  panel.appendChild(box);
+  box.querySelectorAll(".jc-chip[data-sel]").forEach((b) => (b.onclick = () => selectEntry(+b.dataset.sel)));
+  box.querySelectorAll(".jc-ixgo").forEach((a) => (a.onclick = (ev) => {
+    ev.preventDefault();
+    const slot = box.querySelector(`.jc-slot[data-rid="${a.closest("tr").dataset.rid}"]`); if (slot) slot.scrollIntoView({ block: "start", behavior: "smooth" });
+  }));
+  wireJointClaims(box);
 }
 function renderLooseClaims(panel) {
   const box = document.createElement("div");
@@ -2120,9 +2223,9 @@ function wireJointClaim(el, c) {
   });
   // the results: the rows citing this table marked, each row's estimate against the table
   const here = new Set((el.dataset.here || "").split(",").filter(Boolean).map(Number));
+  const tc = tableCardOf(el), away = tc ? foldAway(el, c, here, ".jc-restab tr.rv-childrow[data-rowpath]", (tr) => tr.dataset.rowpath) : [];
+  if (away.length) { const rt = el.querySelector(".jc-restab"); if (rt) rt.appendChild(awayToggle(el, c, tc, away)); }
   el.querySelectorAll(".jc-restab tr.rv-childrow[data-rowpath]").forEach((tr) => {
-    const m = /\[(\d+)\]$/.exec(tr.dataset.rowpath);
-    if (m && here.has(+m[1])) tr.classList.add("jc-here");
     const x = JOINT.cross && JOINT.cross.get(`${c.id}|${tr.dataset.rowpath}`);
     const cite = tr.querySelector(".rv-rowcite");
     if (cite && x) cite.innerHTML = `<span class="jc-cc cc-${esc(x.status)}" title="${esc(`${CC_WORD[x.status] || x.status}${x.detail ? ` — ${x.detail}` : ""}`)}">${CC_GLYPH[x.status] || "·"}</span>`;
@@ -2148,12 +2251,12 @@ async function sendVerifyClaim(el, c, status, notes) {
     const badge = el.querySelector(".status"); if (badge) { badge.textContent = status; badge.className = `status ${status}`; }
     btns.forEach((b) => b.classList.toggle("on", b.dataset.status === status));
     const rvw = el.querySelector(".chain-review"); if (rvw) rvw.hidden = status !== "flagged" && !c.note;
-    const cap = el.closest(".jc-box") && el.closest(".jc-box").querySelector(".jc-cap .muted");
-    if (cap) { const all = [...el.closest(".jc-box").querySelectorAll(".jc-claim[data-rid]")].map((x) => jointRecs().find((r) => r.id === x.dataset.rid)).filter(Boolean); cap.textContent = `· ${all.filter(isReviewed).length} of ${all.length} reviewed`; }
+    const cap = el.closest(".jc-box, .jc-group") && el.closest(".jc-box, .jc-group").querySelector(".jc-cap .muted");
+    if (cap) { const all = [...el.closest(".jc-box, .jc-group").querySelectorAll(".jc-claim[data-rid]")].map((x) => jointRecs().find((r) => r.id === x.dataset.rid)).filter(Boolean); cap.textContent = `· ${all.filter(isReviewed).length} of ${all.length} reviewed`; }
     refreshNavState();
     if (QUEUE) { queueMark(c, status); renderQueueBar(); renderDocTabs(); }
     // the table and every claim under it reviewed → on to the next table
-    const card = el.closest(".tcard");
+    const card = tableCardOf(el);
     if (card) {
       const recs = sheetCols((DATA.records || []).find((r) => r.id === card.dataset.rid) || {}, sheetSpec());
       if (recs.every(isReviewed) && claimsForTable(recs).every(isReviewed)) { if (QUEUE) queueAdvance(); else if (AUTOADV) nextEntry(true); }
@@ -2438,7 +2541,6 @@ function renderTableCard(panel, rec) {
     + (JOINT ? "" : citedByHtml(rec, recs.flatMap((r) => (CITED && CITED[r.id]) || [])))
     + (SHEET_LIST || blank ? `<div class="rv-root tc-list">${renderFields([sdef], fv, "", { editable: !RO })}</div>${blank ? "" : sheetToggle(true)}`
         : renderSheet(rec, sdef, ask ? "every cell editable · the target regressor's cell underlined" : null))
-    + (JOINT ? jointClaimsHtml(claimsForTable(recs), recs) : "")
     + (ask ? askedHtml(rec, ask) : columnSectionHtml(rec))
     + `<div class="verify verify-foot tc-foot"><span class="verify-lead muted">Checked the whole table?</span>`
     + `<button class="vbtn ok${status === "verified" ? " on" : ""}" data-status="verified">✓ verify table</button>`
@@ -2466,7 +2568,18 @@ function renderTableCard(panel, rec) {
   if (!RO) card.querySelectorAll(".tc-foot .vbtn").forEach((b) => (b.onclick = () => sendVerifyTable(card, recs, b.dataset.status)));
   const tn = card.querySelector(".tc-note");
   if (tn && !RO) tn.onchange = () => saveTableNote(recs, tn.value.trim());
-  if (JOINT) wireJointClaims(card);
+  if (JOINT) renderTableClaims(panel, rec, recs);
+}
+// The claims resting on a table, on a card of their own under the table's: the table's card is the
+// table — its cells, what the review asks of each column, its verdict — and no longer has the
+// claims between the cells and the lines per column.
+function renderTableClaims(panel, rec, recs) {
+  const box = document.createElement("div");
+  box.className = "record jc-under"; box.dataset.table = rec.id;
+  box.innerHTML = jointClaimsHtml(claimsForTable(recs), recs, sheetLabel(rec, sheetSpec()));
+  panel.appendChild(box);
+  const all = box.querySelector(".jc-toall"); if (all) all.onclick = (ev) => { ev.preventDefault(); selectEntry("claims"); const p = $("#panel"); if (p) p.scrollTop = 0; };
+  wireJointClaims(box);
 }
 // The note under a table, saved as its box is left (change: on blur or Enter), on every column of the table, as a
 // note of its own ("noted": the verdict stays what the buttons last set). It used to go only with a press of
@@ -3014,6 +3127,15 @@ function refreshNavState() {
     const rec = (DATA.records || [])[+b.dataset.sel]; if (!rec) return;
     const dot = b.querySelector(".st-dot"); if (dot) dot.className = `st-dot ${rec.verification_status}`;
   });
+  if (JOINT) {                                             // the claims pill and, when open, the overview's list
+    const cs = jointRecs(), done = cs.filter(isReviewed).length;
+    const n = document.querySelector(".rnav-claims .dt-n"); if (n) n.textContent = `${done}/${cs.length}`;
+    const head = document.querySelector(".jc-overview > .rectitle .muted"); if (head) head.textContent = `· ${done} of ${cs.length} reviewed`;
+    document.querySelectorAll(".jc-index tr[data-rid] .st-dot").forEach((d) => {
+      const c = cs.find((x) => x.id === d.closest("tr").dataset.rid), st = (c && c.verification_status) || "unverified";
+      d.className = `st-dot ${st}`; d.title = st;
+    });
+  }
   const me = DOCS.find((d) => d.document_id === DOCID);
   if (me) {
     const recs = DATA.records || [];
