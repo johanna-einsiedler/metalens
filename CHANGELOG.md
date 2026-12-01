@@ -29,6 +29,18 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   aligned with the same one of the other panels. Nothing changes for a table whose headers differ.
 - `scripts/ui_check_inventory.py` checks both in a browser, on a slow connection.
 
+### The outcome under a column's name can be read to its end
+
+- In a table's sheet, the outcome under each column's name (the lighter line) was clamped to two lines with
+  the rest hidden: no "…" marked the cut in the editable heading, and nothing scrolled, so a longer outcome
+  ended with its second line ("Log monthly purchases" for "Log monthly purchases per customer") and a
+  sentence written there (a balance table's "each row is a separate regression …") could be read whole only
+  in the tooltip. The heading still shows two lines, so the table keeps its place, but it now scrolls to the
+  rest, by the wheel, by selecting, or with the caret, as a long note or a column's controls do; a thin bar
+  beside it says there is more. A long name with nowhere to break wraps instead of being cut at the side.
+- Read-only (a pipeline's run, the owner looking at one coder's coding), the outcome was cut to 40
+  characters; it is now whole in the same two-line scrolling heading.
+
 ### Each part of a cell's mapping opens its own passage
 
 - In the extraction check, a cited cell is "mapped to" a task, a pair of arms, an outcome, a subgroup and a
