@@ -29,7 +29,7 @@ def _col(tag: str, **over) -> dict:
 def _input(cols: list[dict], *, doc="d1", paper=None) -> dict:
     recs = [{"id": f"r{i}", "document_id": doc, "paper_id": "p", "entry_index": i, "field_values": c, "paper": paper or {"doi": "10.1/t", "title": "T"}}
             for i, c in enumerate(cols)]
-    return {"dataset_id": "ds", "schema_id": "econ-regression-tables@67780825", "spec": ECON, "records": recs,
+    return {"dataset_id": "ds", "schema_id": "econ-regression-tables@f4c44d40", "spec": ECON, "records": recs,
             "documents": {doc: {"params": {}, "paper_metadata": {}}}}
 
 

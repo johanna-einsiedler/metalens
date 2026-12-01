@@ -41,7 +41,7 @@ LEGACY = {
         {"id": "release", "kind": "release", "gate": ["extract"]},
     ],
 }
-BUNDLED_IDS = {"econ": "econ@6e4eb2b5", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@4d38b5f4",
+BUNDLED_IDS = {"econ": "econ@4e6ec306", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@ae9411bc",
                "genai-work": "genai-work@861f2667", "genai-work-chain": "genai-work-chain@8bfcbee6", "masem": "masem@d13605f1"}
 
 
@@ -261,6 +261,26 @@ def test_the_bundled_workflows_validate_and_the_sibling_card_is_inlined() -> Non
     assert ws.steps_by_id(econ)["review"]["over"] == ["tables"] and ws.review_of(ws.steps_by_id(econ)["review"])["n"] == 30
     assert ws.validate(all_wf["masem"])[0] == [] and all_wf["masem"]["steps"][0]["source"] == "live"
     assert [s["id"] for s in all_wf["masem"]["steps"]] == ["extract", "contract", "review", "release"]
+
+
+def test_the_workflows_page_lists_four_and_a_workflow_off_it_keeps_its_card() -> None:
+    """The public Workflows page: the current GenAI-at-work chain, the two MASEMiner workflows and
+    the economics one. A workflow leaves the page in its file (``meta.hidden``) and keeps its id,
+    its contract and its card, so a project declared on it runs on. The economics workflows carry
+    what the ``robustness*`` ones held; those ids are gone."""
+    from paperlens import brands, workflow_cards
+    assert sorted(workflow_cards.listed(brands.METALENS)) == ["econ", "genai-work-chain", "masem", "masem-indirect"]
+    assert sorted(workflow_cards.listed(brands.MASEMINER)) == ["masem", "masem-indirect"]
+    all_wf = workflows.load_all()
+    for wid in ("genai-work", "econ-regressions", "econ-claims"):                  # off the page, documented and resolved by id
+        assert all_wf[wid]["meta"]["hidden"] is True and wid in workflow_cards.card_workflows() and workflows.get_workflow(wid) is not None
+        assert ws.validate(all_wf[wid])[0] == []
+    assert not any(wid.startswith("robustness") for wid in all_wf)
+    ind, direct = all_wf["masem-indirect"], all_wf["masem"]
+    assert ws.validate(ind) == ([], []) and workflows.later_problems(ind) == [] and ws.has_card(ind)
+    assert ws.pins(ind) == [("extract", ps.schema_id(presets.load_all()["masem-indirect"]))]
+    assert [(s["id"], s["kind"]) for s in ind["steps"]] == [(s["id"], s["kind"]) for s in direct["steps"]] and ind["steps"][0]["source"] == "live"
+    assert ind["meta"]["brands"] == direct["meta"]["brands"] and ind["meta"]["title"] == "MASEMiner indirect information"
 
 
 def test_a_card_file_outside_the_directory_is_refused(tmp_path) -> None:

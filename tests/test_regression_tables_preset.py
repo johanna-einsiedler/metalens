@@ -49,8 +49,16 @@ def test_it_is_an_import_schema_produced_outside_metalens() -> None:
                                                         "refers_to", "significance_stars", "significance_level", "is_string", "statistic_detail"]
     tr = next(f for f in spec["entries"]["fields"] if f["name"] == "target_regressors")
     assert tr["type"] == "table" and [c["name"] for c in tr["columns"]] == ["name", "row_index", "why"]
-    assert [f["name"] for f in spec["paper"]["fields"]] == ["table_inventory", "inventory_note"]
-    assert preset_spec.has_card(spec) and preset_spec.schema_id(spec) == "econ-regression-tables@67780825"
+    # what is transcribed from the article comes first; then what is not: the headline fields the workflow writes from the
+    # claims, and the verdict of the pipeline's re-estimation, uploaded with the tables
+    assert [f["name"] for f in spec["paper"]["fields"]] == ["table_inventory", "inventory_note", "n_headline", "n_main_links", "n_main_unlinked",
+                                                            "reproduced_total", "reproduced_ok", "n_cells_graded", "n_cells_matched", "match_rate",
+                                                            "n_sign_flips", "sample_mismatches", "scale_note"]
+    written = ["headline", "n_main", "main_of", "pointed", "reproduction", "cells_graded", "cells_matched", "sign_flips", "sample_mismatch", "failure_reason"]
+    assert [f["name"] for f in spec["entries"]["fields"]][-len(written):] == written
+    assert all(f["evidence"] == "none" and not f.get("required") for f in spec["entries"]["fields"] if f["name"] in written)
+    assert next(t for t in spec["display"]["tabs"] if t["id"] == "verdicts")["fields"] == written
+    assert preset_spec.has_card(spec) and preset_spec.schema_id(spec) == "econ-regression-tables@f4c44d40"
 
 
 def test_a_transcribed_column_round_trips() -> None:

@@ -1,11 +1,11 @@
 {
   "format": 1,
   "id": "econ",
-  "version": 2,
+  "version": 3,
   "meta": {
     "title": "Economics articles: tables and claims",
-    "tagline": "The regression tables and the claims of the same papers, two linked datasets, one process: uploaded from the pipeline, checked against each other, reviewed paper by paper, released together.",
-    "description": "One workflow over two datasets of the Robustness-at-Scale pipeline: every new paper's tables and claims files enter the group together, each side is re-checked against its contract, the printed cells against each other, the cited estimates against the paper's own tables, and a joint review walks both sides of each paper before the two datasets are released as one.",
+    "tagline": "The regression tables and the claims of the same papers, two linked datasets, one process: uploaded from the pipeline, checked against each other, the headline columns written on the tables, reviewed paper by paper, released together.",
+    "description": "One workflow over two datasets of the Robustness-at-Scale pipeline: every new paper's tables and claims files enter the group together, each side is re-checked against its contract, the printed cells against each other, the cited estimates against the paper's own tables; a deterministic step then writes on the tables which columns carry a main estimate of a stated claim (the headline results), and a joint review walks both sides of each paper before the two datasets are released as one. The tables arrive with the pipeline's verdict on the re-estimation of each column; the re-estimated values themselves stay in the project's repository.",
     "authors": [
       {
         "family": "Einsiedler",
@@ -19,7 +19,8 @@
       "claims",
       "cross-check",
       "economics",
-      "linked datasets"
+      "linked datasets",
+      "headline results"
     ],
     "license": "CC-BY-4.0",
     "brands": [
@@ -39,9 +40,9 @@
       "kind": "extract",
       "label": "Regression tables",
       "dataset": "tables",
-      "preset": "econ-regression-tables@67780825",
+      "preset": "econ-regression-tables@f4c44d40",
       "source": "supplied",
-      "help": "one entry per estimated column, transcribed by the pipeline outside Metalens and uploaded here with the PDF"
+      "help": "one entry per estimated column, transcribed by the pipeline outside Metalens (metalens/sync/export.py) and uploaded here with the PDF, with the pipeline's verdict on the re-estimation of each column; the headline fields stay empty until the headline step fills them"
     },
     {
       "id": "claims",
@@ -51,6 +52,26 @@
       "preset": "register-claims@f7387875",
       "source": "supplied",
       "help": "the claims the paper states and the results that carry them, transcribed by the pipeline and uploaded with the same PDF"
+    },
+    {
+      "id": "headlines",
+      "kind": "compute",
+      "label": "Headline regressions",
+      "fn": "robustness.headlines",
+      "edits": "tables",
+      "reads": [
+        "claims"
+      ],
+      "writes": [
+        "headline",
+        "n_main",
+        "main_of",
+        "pointed",
+        "paper.n_headline",
+        "paper.n_main_links",
+        "paper.n_main_unlinked"
+      ],
+      "help": "the claim chain's rule, deterministic: a regression column is a headline result when at least one main estimate of a stated claim (an edge or a comparison) links to it; written on each column with the claims it carries and whether the text points to it; a main result that names no column of the tables is a finding; it runs before the checks, so they read the tables as they stand"
     },
     {
       "id": "contract_tables",
@@ -130,6 +151,24 @@
           "notes"
         ]
       }
+    },
+    {
+      "id": "flips",
+      "kind": "review",
+      "purpose": "routed",
+      "label": "Sign flips",
+      "over": [
+        "tables"
+      ],
+      "help": "a paper whose re-estimation reproduced a value at the right size with the wrong sign (the pipeline's verdict, uploaded with the tables): a person decides whether the published table or the transcription is wrong, or the re-estimation, whose values are in the project's repository; never holds the release",
+      "mode": "all",
+      "unit": "paper",
+      "where": {
+        "paper_metadata.n_sign_flips": {
+          "gt": 0
+        }
+      },
+      "blocks": "none"
     },
     {
       "id": "release",

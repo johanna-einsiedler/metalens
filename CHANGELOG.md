@@ -8,6 +8,63 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The economics workflow and its tables preset take the robustness versions; the re-estimation leaves Metalens
+
+- One family of ids for the economics papers. The workflow `econ` (*Economics articles: tables and claims*,
+  version 3) and the preset `econ-regression-tables` (*Economics regression tables*, version 2) now hold what the
+  `robustness` workflow and the `robustness-regressions` preset held, under the economics names and wording. The
+  ids `robustness`, `robustness-regressions`, `robustness-claims` (workflows), `robustness-regressions` and
+  `reproduced-regressions` (presets) are gone; no run on them ever finished on the hosted site. A document made
+  under `robustness-regressions` resolves to `econ-regression-tables`: it is the same data contract.
+- The tables contract is `econ-regression-tables@f4c44d40` (was `@67780825`): every transcribed field as it was,
+  plus what is not transcribed from the article. Per column `headline`, `n_main`, `main_of`, `pointed` (does a main
+  estimate of a stated claim link to it) and `reproduction`, `cells_graded`, `cells_matched`, `sign_flips`,
+  `sample_mismatch`, `failure_reason` (what the re-estimation from the deposited code made of it); per paper the
+  totals. They sit on a tab of their own in a column's field view ("Headline and reproduction") and in the grid,
+  the exports and the releases; the joint review's table card is as it was.
+- The re-estimated values are no Metalens dataset any more: they stay in the project's repository. The `econ`
+  workflow has two datasets (tables, claims) and no grading step. The pipeline grades a paper with the chain
+  package's own code (`reproduction_fields`, the cell comparison of its stage 18) and uploads the verdict with the
+  tables; a paper it did not re-estimate carries none. The per-cell comparison is not in Metalens.
+- The workflow's steps: tables and claims (supplied), **headline regressions** (deterministic, reads the claims,
+  writes on the tables, before the checks so they read the tables as they stand), the contract checks, the number
+  check, the estimates against the tables, the joint review, a **sign-flip review** (routed: papers whose tables
+  carry `n_sign_flips > 0`; holds nothing), the release. The sign-flip review names no number of coders: a
+  workflow step that did made the one person of a local installation a coder of their own project, and their joint
+  review queue came back empty. An owner assigns the task to people on the project page, as for any task.
+- A dataset made under the earlier contract keeps it: its documents, their review and their releases are
+  untouched, and the project page says how many papers sit under the older contract. New uploads into such a
+  project go under the current contract (the dataset then holds both), and the headline step runs on them.
+- A compute step no longer waits for a file that will not come. A paper with nothing in a data step the compute
+  reads (tables without a claims file, or the two files uploaded with different copies of the PDF: the sides are
+  paired by the PDF's hash) is left as it is, its job cancelled with "nothing to read: no claims document for this
+  paper" and named in the step's outputs; the step is done, not failed, also when it is every paper, and a compute
+  that finds no paper of the run in the step it edits is done at once. Before, such a run stayed "running" at the
+  compute, or failed with "no paper edited". The GenAI-at-work chain's computes read passes and are not affected.
+- The economics files (`econ*.json`, their cards, the three presets) are rendered from the project's repository
+  (`metalens/` there), byte for byte; `docs/WORKFLOWS.md` says so.
+- Checked: the full suite; `tests/test_robustness_chain.py` runs the workflow end to end (the headline written,
+  the uploaded verdict kept, the sign-flip paper routed, the owner's joint queue whole); the joint review's
+  browser check on a project made before the change and on one made after it; a new run with the pipeline's
+  exported test paper on a project made before the change (38 columns, 7 headline, 634 of 720 cells, 2 sign flips).
+
+### The Workflows page lists four workflows; the Dashboards page shows only what there is
+
+- The public Workflows page lists four: *Economics articles: tables and claims* (`econ`), *GenAI at work — the
+  extraction chain and its validation* (`genai-work-chain`), *MASEMiner direct information* (`masem`) and the new
+  *MASEMiner indirect information* (`masem-indirect`). `genai-work`, the earlier GenAI-at-work workflow the chain
+  replaced, left the page and the New-project list (`meta.hidden`). It keeps its id, its contract (the flag is not
+  part of it) and its card page; a project declared on it runs on, and `POST /api/projects` still makes one by id.
+- `masem-indirect`: the indirect-information preset as a process, the same steps as `masem` (extraction on the
+  worker, contract check, every new entry reviewed, release). As bundled the step names no scale; a project on one
+  scale runs a copy whose extraction step carries `scale_name`, `n_items` and `item_texts` in its `params`.
+- The Dashboards page has no section for a kind with nothing in it. With external dashboards only, as today,
+  there is no "Internal dashboards · None yet" and no "External dashboards" sub-heading: the tiles stand under
+  the page's title. Both sub-headings return once a dashboard built in Metalens is published.
+- The approval queue on that page was never public (the server gives it to the moderator accounts only), but a
+  moderator saw "Awaiting approval (0) · Nothing waiting" on what looks like the public page. It now appears only
+  while a registration waits, and says that only moderators see it.
+
 ### The table inventory keeps what is typed into it; a table shows every column, same header or not
 
 - A coder reported that cells typed into the table inventory came back empty, nearly every time a row was added

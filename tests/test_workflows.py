@@ -67,6 +67,13 @@ def _force_local(monkeypatch):
     """A run needs a signed-in owner or local mode; the tests run as the local user."""
     monkeypatch.setenv("PAPERLENS_LOCAL_MODE", "1")
     from paperlens import localmode
+    try:                                   # an earlier test may have made the local owner under another id: be that one
+        with records.connect() as c_:
+            row = c_.execute("SELECT id::text FROM users WHERE email = %s", (localmode.LOCAL_EMAIL,)).fetchone()
+        if row:
+            monkeypatch.setenv("PAPERLENS_LOCAL_USER_ID", row[0])
+    except Exception:  # noqa: BLE001 - no database: the tests that need one skip
+        pass
     monkeypatch.setattr(localmode, "enabled", lambda: True)
     monkeypatch.setattr(localmode, "inline_jobs", lambda: True)
     monkeypatch.setattr(appmod.worker, "enqueue", lambda *a, **k: None)
@@ -233,7 +240,7 @@ def test_plan_attaches_what_the_owner_already_has_and_refuses_what_cannot_run(mo
     who = _who(sess)
     # a document of this paper under the same contract lives in another dataset of the owner
     _ds_a, doc_a = _seed(conn, _result("a"), "econ-regression-tables", sess)
-    ds_b = records.create_dataset(conn, title="B", schema_id="econ-regression-tables@67780825", session_id=sess)["id"]
+    ds_b = records.create_dataset(conn, title="B", schema_id="econ-regression-tables@f4c44d40", session_id=sess)["id"]
     conn.commit()
     sha = conn.execute("SELECT pdf_sha256 FROM extraction_document WHERE id = %s::uuid", (doc_a,)).fetchone()[0]
     assert sha is None                                            # seeded without a PDF: give it one so the hash exists
@@ -274,7 +281,7 @@ def test_a_gate_that_blocks_the_next_step_pauses_the_run_and_resume_needs_the_ve
     sess = f"wf-{uuid.uuid4().hex[:6]}"
     ds, _doc = _seed(conn, _result("q0"), "econ-regression-tables", sess)
     spec = ws.normalize({"format": 1, "id": "strict", "meta": {"title": "Strict"},
-                         "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@67780825"},
+                         "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@f4c44d40"},
                                    {"id": "look", "kind": "review", "over": ["tables"], "mode": "all", "unit": "entry", "blocks": "next"},
                                    {"id": "contract", "kind": "check", "check": "schema", "over": ["tables"], "on_fail": "flag"}]})
     monkeypatch.setattr(workflows, "get_workflow", lambda wid: spec if wid.startswith("strict") else None)

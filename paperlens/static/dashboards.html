@@ -17,11 +17,12 @@
       <span id="dbs-actions" class="dash-toolbar"></span>
     </div>
     <div id="dbs-register"></div>
-    <section class="ws-section"><div class="ws-head"><h3>Internal dashboards</h3></div>
+    <!-- a kind with nothing to show has no section; with one kind only, the page's own title is the heading -->
+    <section class="ws-section" id="dbs-int-sec" hidden><div class="ws-head"><h3>Internal dashboards</h3></div>
       <p class="muted ws-hint">Made with the dashboard builder and published from Metalens.</p>
       <div id="dbs-metalens" class="tiles"></div></section>
-    <section class="ws-section"><div class="ws-head"><h3>External dashboards</h3></div>
-      <p class="muted ws-hint">In the authors’ own code, hosted on their own sites, reading a release of a Metalens dataset.</p>
+    <section class="ws-section" id="dbs-ext-sec"><div class="ws-head dbs-two" hidden><h3>External dashboards</h3></div>
+      <p class="muted ws-hint dbs-two" hidden>In the authors’ own code, hosted on their own sites, reading a release of a Metalens dataset.</p>
       <div id="dbs-external" class="tiles"></div></section>
     <section class="ws-section" id="dbs-queue" hidden></section>
   </main>

@@ -1503,6 +1503,9 @@ def compute_paper(conn, run: dict, sr: dict, st: dict, job: dict, *, prepared=No
         _set_job(conn, job["id"], status="failed", error=str(exc)[:500])
 
 
+NOTHING_TO_READ = "nothing to read: no "       # a compute's paper without a document in a data step the compute reads
+
+
 def _advance_compute(conn, run: dict, sr: dict, st: dict, by_id: dict, complete: bool) -> bool:
     """A compute step: every paper whose inputs are there (its page text, the outputs of the
     passes it reads, the document it edits) goes to the worker as its own job (``compute_job``
@@ -1512,7 +1515,11 @@ def _advance_compute(conn, run: dict, sr: dict, st: dict, by_id: dict, complete:
     takes minutes, which is why it never runs inside a request. A paper whose inputs failed
     fails its job. At most ``COMPUTE_IN_FLIGHT`` papers of the step wait in the queue at once:
     the queue drops a job not started within the hour, so the rest stay pending and each paper
-    that lands (its job advances the run) dispatches the next."""
+    that lands (its job advances the run) dispatches the next.
+
+    A data step it reads may hold nothing of a paper for good (a paper uploaded on one side
+    only). The steps before this one are finished when it advances, so such a paper is left as
+    it is — its job cancelled, not failed — and a step with no paper to work on is done."""
     from . import passes, worker
     js = jobs(conn, run["id"], sr["step_id"])
     doc_step = bool(st.get("preset"))
@@ -1546,6 +1553,11 @@ def _advance_compute(conn, run: dict, sr: dict, st: dict, by_id: dict, complete:
                      else passes.document_of(conn, run["id"], o, j["pdf_sha256"])) is not None for o in (st.get("reads") or []))
         did = passes.document_of(conn, run["id"], ed, j["pdf_sha256"]) if ed else None
         if not ready or (ed and did is None):
+            # a data step read that holds no document of this paper will not get one: that step is finished
+            gone = next((o for o in (st.get("reads") or []) if (by_id.get(o) or {}).get("kind") != "pass"
+                         and passes.document_of(conn, run["id"], o, j["pdf_sha256"]) is None), None)
+            if gone and did is not None:
+                _set_job(conn, j["id"], status="cancelled", error=f"{NOTHING_TO_READ}{gone} document for this paper")
             continue                                              # its inputs are not there yet: the barrier waits
         job_id = worker.enqueue("compute_job", run["id"], sr["step_id"], j["pdf_sha256"], _expires=3600)
         if job_id:
@@ -1561,15 +1573,19 @@ def _advance_compute(conn, run: dict, sr: dict, st: dict, by_id: dict, complete:
             if j["status"] == "pending":
                 _set_job(conn, j["id"], status="cancelled", error="not uploaded")
         js = jobs(conn, run["id"], sr["step_id"])
-    if not js or any(j["status"] not in JOB_TERMINAL for j in js):
+    data_edit = bool(ed) and (by_id.get(ed) or {}).get("kind") in ("extract", "agent")
+    if any(j["status"] not in JOB_TERMINAL for j in js) or (not js and not data_edit):
         return False
     landed = [j for j in js if j["status"] in JOB_DONE]
     failed = [{"pdf_sha256": j["pdf_sha256"], "filename": j["filename"], "error": j["error"]} for j in js if j["status"] == "failed"]
+    unread = [j for j in js if j["status"] == "cancelled" and str(j.get("error") or "").startswith(NOTHING_TO_READ)]
     per = ((get_step_run(conn, sr["id"]) or {}).get("outputs") or {}).get("per_paper") or {}
     outputs = {"n_papers": len(landed), "done": [j["pdf_sha256"] for j in landed], "failed": failed, "fn": st.get("fn"),
                "edited_records": sum(v.get("edited_records", 0) for v in per.values()), "edited_fields": sum(v.get("edited_fields", 0) for v in per.values()),
                "findings": sum(v.get("findings", 0) for v in per.values()), "document_ids": [j["document_id"] for j in landed if j.get("document_id")]}
-    if js and not landed:
+    if unread:
+        outputs["nothing_to_read"] = [j["pdf_sha256"] for j in unread]
+    if js and not landed and len(unread) < len(js):                    # every paper left as it is for want of a side is no failure
         _set_sr(conn, sr["id"], status="failed", error=f"no paper edited: {failed[0]['error'] if failed else 'every paper was cancelled'}",
                 finished_at=_now(), outputs=outputs)
         return True

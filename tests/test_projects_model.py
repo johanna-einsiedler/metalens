@@ -23,7 +23,7 @@ from paperlens import projects, records, workflows
 from paperlens import workflow_spec as ws
 
 SPEC = {"format": 1, "id": "proj", "meta": {"title": "Two sides, one coder each"},
-        "steps": [{"id": "tables", "kind": "extract", "dataset": "tables", "preset": "econ-regression-tables@67780825", "source": "supplied"},
+        "steps": [{"id": "tables", "kind": "extract", "dataset": "tables", "preset": "econ-regression-tables@f4c44d40", "source": "supplied"},
                   {"id": "claims", "kind": "extract", "dataset": "claims", "preset": "register-claims@f7387875", "source": "supplied"},
                   {"id": "coding", "kind": "review", "label": "Code the tables", "over": ["tables"], "mode": "all", "unit": "paper", "coders": 1}]}
 
