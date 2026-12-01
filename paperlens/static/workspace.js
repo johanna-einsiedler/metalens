@@ -1991,10 +1991,11 @@ function jointClaimHtml(c, links) {
     + fields + tables + `</div>`;
 }
 // the links of a claim as drawn: under a table, the results citing that table; else all its results
-// the card of the table a claim is drawn under (the claims sit on a card of their own, beneath it)
+// the card of the table a claim is drawn under: the claims sit on a card of their own, right beneath
+// the table's (which is found by its place — its data-rid follows the column that is open)
 function tableCardOf(el) {
-  const u = el.closest(".jc-under");
-  return u ? document.querySelector(`.tcard[data-rid="${u.dataset.table}"]`) : el.closest(".tcard");
+  const u = el.closest(".jc-under"), prev = u && u.previousElementSibling;
+  return u ? (prev && prev.classList.contains("tcard") ? prev : null) : el.closest(".tcard");
 }
 function claimLinksFor(el, c) {
   const card = tableCardOf(el);
@@ -2575,10 +2576,12 @@ function renderTableCard(panel, rec) {
 // claims between the cells and the lines per column.
 function renderTableClaims(panel, rec, recs) {
   const box = document.createElement("div");
-  box.className = "record jc-under"; box.dataset.table = rec.id;
+  box.className = "record jc-under";
   box.innerHTML = jointClaimsHtml(claimsForTable(recs), recs, sheetLabel(rec, sheetSpec()));
   panel.appendChild(box);
-  const all = box.querySelector(".jc-toall"); if (all) all.onclick = (ev) => { ev.preventDefault(); selectEntry("claims"); const p = $("#panel"); if (p) p.scrollTop = 0; };
+  const all = box.querySelector(".jc-toall");
+  if (all && !document.querySelector(".rnav-claims")) all.remove();          // a paper with one entry has no pills: its other claims are under this card
+  else if (all) all.onclick = (ev) => { ev.preventDefault(); selectEntry("claims"); const p = $("#panel"); if (p) p.scrollTop = 0; };
   wireJointClaims(box);
 }
 // The note under a table, saved as its box is left (change: on blur or Enter), on every column of the table, as a

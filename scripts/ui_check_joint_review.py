@@ -110,8 +110,11 @@ def main() -> int:
         r = next(x for x in recs(seed["tables_doc"]) if x["id"] == rid_a1)
         check(r["field_values"].get("se_type") == "robust", f"the SE type is edited in its line: {r['field_values'].get('se_type')}")
         check("0.24***" in [t.strip() for t in card.locator(".sh-val.sh-target").all_inner_texts()], "the mark follows the new target")
-        # the claims citing the table, under it; a claim's own verdict
-        box = card.locator(".jc-box")
+        # the claims resting on the table, on a card of their own under the table's (cells, lines per column,
+        # verdict — the claims no longer sit between the cells and the lines); a claim's own verdict
+        box = page.locator(".jc-under .jc-box")
+        check(card.locator(".jc-box").count() == 0 and page.locator(".tcard + .jc-under").count() == 1 and "Claims resting on Table 4" in box.locator(".jc-cap").inner_text(),
+              "the claims are on a card of their own under the table's, named by the table")
         check(box.locator(".jc-claim").count() == 1 and "S1" in box.inner_text() and "S2" not in box.inner_text(), "the claim citing Table 4 sits under it, the one citing Table 3 does not")
         cl = box.locator(".jc-claim").first
         check("chain-card" in (cl.get_attribute("class") or "") and cl.locator(".chain-edge").count() == 1 and cl.locator(".chain-res").count() == 1
@@ -164,7 +167,11 @@ def main() -> int:
               f"the head counts tables and claims: {page.locator('.progress').inner_text()}")
         page.locator(".rnav-tab[data-sel='claims']").click()
         page.wait_for_timeout(500)
-        check(page.locator(".jc-loose .jc-claim").count() == 1 and "S3" in page.locator(".jc-loose").inner_text(), "the claim citing a figure is on the claims-without-a-table pill")
+        groups = page.locator(".jc-overview .jc-group")
+        pill = page.locator(".rnav-claims").inner_text().replace("\n", " ")
+        n_ix, n_tab, n_loose = page.locator(".jc-overview .jc-index tbody tr[data-rid]").count(), groups.nth(0).locator(".jc-claim").count(), groups.nth(1).locator(".jc-claim").count()
+        check(pill.startswith("All claims") and "1/3" in pill and n_ix == 3 and groups.count() == 2 and n_tab == 2 and n_loose == 1 and "S3" in groups.nth(1).inner_text(),
+              f"the All claims pill lists every claim, those resting on a table and the one citing a figure in a group of its own: {pill!r}, {n_ix} listed, {n_tab} + {n_loose}")
         page.screenshot(path=f"{a.shot}-2-loose.png", full_page=True)
 
         # the joint review queue: one entry per paper, its tables' and claims' items together
@@ -174,16 +181,16 @@ def main() -> int:
         ent = page.locator("#doctabs .doctab[data-id]")
         check(ent.count() == 1 and ent.first.locator(".dt-n").inner_text() == "7/11", f"the queue lists the paper once, its tables and claims together: {ent.first.locator('.dt-n').inner_text() if ent.count() else '—'}")
         page.locator(".rnav .rnav-group", has_text="Table 3").click()
-        page.wait_for_selector(".tcard .jc-claim", timeout=10000)
-        page.locator(".tcard .jc-claim .jc-v[data-status='verified']").click()
+        page.wait_for_selector(".jc-under .jc-claim", timeout=10000)
+        page.locator(".jc-under .jc-claim .jc-v[data-status='verified']").click()
         page.wait_for_timeout(600)
         page.locator(".tcard .tc-foot .vbtn[data-status='verified']").click()
         page.wait_for_timeout(1500)
         bar = page.locator("#queuebar").inner_text()
         check("10 of 11 checked" in bar, f"a table's verdict counts every column, a claim's its own: {bar.splitlines()[1] if len(bar.splitlines()) > 1 else bar}")
         page.locator(".rnav-tab[data-sel='claims']").click()
-        page.wait_for_selector(".jc-loose .jc-claim", timeout=10000)
-        page.locator(".jc-loose .jc-v[data-status='verified']").click()
+        page.wait_for_selector(".jc-overview .jc-claim", timeout=10000)
+        page.locator(".jc-overview .jc-group").nth(1).locator(".jc-v[data-status='verified']").click()
         page.wait_for_timeout(800)
         check("11 of 11 checked" in page.locator("#queuebar").inner_text() and page.locator("#queuebar a", has_text="Done").count() == 1,
               "the last claim completes the paper and the queue offers the release")
