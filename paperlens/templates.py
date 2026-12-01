@@ -21,7 +21,9 @@ never on the record. A preset's ``display.review`` keeps working as its implicit
                     exhibit the units sit in as printed above it (its transcription in the ``items``
                     table); ``layout: "flags"`` makes the grid where the coder works — a click flags
                     a value (``grid.flag``) or a mapping (``grid.mapping``, consolidated onto the
-                    table) or adds a missed cell, the flagged units listed as rows beneath — and
+                    table; a part's ``passages`` name the evidence sources a cell carries for it,
+                    each opened by a page tag beside the part, ``first_passage`` only the first
+                    found) or adds a missed cell, the flagged units listed as rows beneath — and
                     ``confirm`` answers every unit still open in one click
   * ``questions`` — field declarations the coder answers: ``{name, type, label, help, options |
                     options_from, allow_other, required, required_when}``
@@ -66,7 +68,7 @@ _ALLOWED = {
     "grid": {"of", "panel", "row", "column", "tip", "value", "flag", "mapping", "legend"},
     "grid_flag": {"question", "answer"},
     "grid_mapping": {"field", "sep", "question", "answer", "note", "parts"},
-    "grid_mapping_part": {"label", "help"},
+    "grid_mapping_part": {"label", "help", "passages", "first_passage"},
     "grid_legend": {"label", "help", "open", "sections"},
     "grid_legend_section": {"label", "help", "child", "by", "of", "title", "text", "more"},
     "confirm": {"label", "answers", "paper"},
@@ -462,6 +464,14 @@ def _validate_layout(bl: dict, at: str, fields: dict[str, dict] | None, show: li
                                     E(f"{at}.grid.mapping.parts[{i}]: unknown key {kk!r}")
                             if pt.get("help") is not None and not isinstance(pt["help"], str):
                                 E(f"{at}.grid.mapping.parts[{i}].help must be a string")
+                            # the passages behind the part: the evidence sources a cited cell's rows carry for it, in order
+                            pas = pt.get("passages")
+                            if pas is not None and not (isinstance(pas, list) and pas and all(isinstance(x, str) and x.strip() for x in pas)):
+                                E(f"{at}.grid.mapping.parts[{i}].passages must list evidence sources (\"task\", \"arm\" …), in the order they are shown")
+                            if pt.get("first_passage") is not None and not isinstance(pt["first_passage"], bool):
+                                E(f"{at}.grid.mapping.parts[{i}].first_passage must be true or false")
+                            elif pt.get("first_passage") and pas is None:
+                                E(f"{at}.grid.mapping.parts[{i}].first_passage needs passages")
         lg = grid.get("legend")
         if lg is not None:                                    # what the mapping's codes stand for in this paper, from its entries
             if layout != "flags":

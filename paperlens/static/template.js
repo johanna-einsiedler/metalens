@@ -181,9 +181,9 @@ function sectioned(block, defs, values, basePath, opts) {
   return html + (rest.length ? renderFields(rest, values, basePath, opts, block.inline) : "");
 }
 
-function citeTag(u, evidence) {
+function citeTag(u, evidence, skip = null) {
   if (!u.path || !Array.isArray(evidence)) return "";
-  const ids = evidence.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.field_path === u.path || (ev.field_path || "").startsWith(u.path + ".")).map(({ i }) => i);
+  const ids = evidence.map((ev, i) => ({ ev, i })).filter(({ ev }) => (ev.field_path === u.path || (ev.field_path || "").startsWith(u.path + ".")) && !(skip && skip.has(ev.source))).map(({ i }) => i);
   if (!ids.length) return "";
   const ev = evidence[ids[0]];
   return `<button type="button" class="ev-cite" data-eids="${ids.join(",")}" data-page="${ev.page || 1}" title="${esc(`open the passage, p. ${ev.page || "?"}${ev.snippet ? "\n" + ev.snippet : ""}`)}">p.${ev.page || "?"}</button>`;
@@ -301,6 +301,42 @@ export function blockUnits(block, data, vm, answers, sampled = null) {
   return [...unitRows(block, data, vm, sampled), ...addedUnits(block, answers, vm)];
 }
 
+// The evidence sources a mapping grid's parts carry (`grid.mapping.parts[k].passages`), or null.
+export function passageSources(block) {
+  const parts = (((block || {}).grid || {}).mapping || {}).parts || [];
+  const out = new Set(parts.flatMap((p) => (p && Array.isArray(p.passages) ? p.passages : [])));
+  return out.size ? out : null;
+}
+// The evidence rows by path: {path: [index into evidence]} — what partPassages looks up.
+export function passageIndex(evidence) {
+  const by = new Map();
+  (Array.isArray(evidence) ? evidence : []).forEach((e, i) => { if (e && e.field_path) { if (!by.has(e.field_path)) by.set(e.field_path, []); by.get(e.field_path).push(i); } });
+  return by;
+}
+// The passages behind one mapping part (`part.passages`: evidence sources in the order shown;
+// `part.first_passage`: only the first source that has one), each [{source, ids, page, snippet}].
+// A passage is taken from a cell whose OWN mapping (as stored) has `text` in place `k` — the cells
+// the part covers (`keys`) first, then any other cell of the grid (`cells`: [{key, path, text}]).
+// An attention check shows one cell another cell's part; the part's passage is then that other
+// cell's, never the shown cell's own (which would say what the mapping truly is).
+export function partPassages(part, k, text, keys, cells, evidence, index, sep) {
+  const sources = part && Array.isArray(part.passages) ? part.passages : [];
+  if (!sources.length || !Array.isArray(evidence)) return [];
+  const want = String(text == null ? "" : text).trim();
+  const partOf = (c) => (String(c.text == null ? "" : c.text).split(sep)[k] || "").trim();
+  const own = new Set(keys || []);
+  const order = [...cells.filter((c) => own.has(c.key)), ...cells.filter((c) => !own.has(c.key))].filter((c) => c.path && partOf(c) === want);
+  const out = [];
+  for (const src of sources) {
+    for (const c of order) {
+      const ids = (index.get(c.path) || []).filter((i) => evidence[i].source === src);
+      if (ids.length) { out.push({ source: src, ids, page: evidence[ids[0]].page, snippet: evidence[ids[0]].snippet }); break; }
+    }
+    if (out.length && part.first_passage) break;
+  }
+  return out;
+}
+
 // The mapping consolidated onto the table: each placed cell's mapping text split into its parts
 // (`sep`), and each part shown once where it holds — over every cited cell, a panel's, a column's
 // or a row's (a column wins a tie unless only its rows hold more than one cell) — else in the cell.
@@ -364,7 +400,17 @@ function gridHtml(block, units, num, ctx) {
     const mp = flags && g.mapping ? consolidateMapping([...pos].map(([k, p]) => ({ key: k, ...p, text: (byKey.get(k).row || {})[g.mapping.field] })).filter((c) => given(c.text)), g.mapping.sep) : null;
     const mq = g.mapping && g.mapping.question, mBad = g.mapping && g.mapping.answer;
     const kinds = (g.mapping && g.mapping.parts) || [];
+    // the passages behind the parts (`passages`): the cited cells with their mapping as stored, the evidence by path
+    const withPassages = !!(mp && passageSources(block));
+    const pcells = withPassages ? us.filter((u) => u.path).map((u) => ({ key: u.key, path: u.path, text: (u.stored || u.row || {})[g.mapping.field] })) : [];
+    const pindex = withPassages ? passageIndex(ctx.evidence) : null;
+    const cites = (part) => (withPassages && kinds[part.k] ? partPassages(kinds[part.k], part.k, part.text, part.keys, pcells, ctx.evidence, pindex, g.mapping.sep) : [])
+      .map((p) => `<button type="button" class="ev-cite tq-part-cite" data-eids="${p.ids.join(",")}" data-page="${p.page || 1}" title="${esc(`${p.source}: open the passage, p. ${p.page || "?"}${p.snippet ? "\n“" + p.snippet + "”" : ""}`)}">p.${p.page || "?"}</button>`).join("");
     const chip = (part) => {
+      const c = chipOnly(part), pc = cites(part);
+      return pc ? `<span class="tq-partw">${c}${pc}</span>` : c;
+    };
+    const chipOnly = (part) => {
       const bad = !!mq && part.keys.every((k) => partFlagged(block, ans(byKey.get(k)), part.text));     // every cell it covers flagged for this part
       const n = part.keys.length, kind = kinds[part.k];
       const tag = kind ? `<span class="tq-part-k">${esc(kind.label)}</span>` : "";
@@ -522,7 +568,7 @@ function rowsHtml(block, units, num, ctx, fields, showDefs, qdefs, addDefs) {
         + defs.map((f, k) => `<div class="${k ? "tq-sub" : ""}">${renderFieldControl(f, (u.row || {})[f.name], u.base ? `${u.base}.${f.name}` : f.name, { editable: shownEditable })}</div>`).join("") + `</td>`;
     };
     return `<tr class="tq-unit tq-row${u.added ? " tq-added" : ""}" data-unit="${esc(u.key)}"${u.record_id ? ` data-rid="${esc(u.record_id)}"` : ""}>`
-      + `<td class="tq-n">${num.get(u.key) || ""} ${citeTag(u, ctx.evidence)}${u.added && ctx.editable ? `<button type="button" class="tq-del" title="remove this added unit and its answers">✕</button>` : ""}`
+      + `<td class="tq-n">${num.get(u.key) || ""} ${citeTag(u, ctx.evidence, passageSources(block))}${u.added && ctx.editable ? `<button type="button" class="tq-del" title="remove this added unit and its answers">✕</button>` : ""}`
       + `${ctx.unflag && !u.added && ctx.editable && isFlagged(block, a) ? `<button type="button" class="tq-unflag" title="not wrong after all: take the flags back">✕</button>` : ""}`
       + (ctx.caught || []).filter((x) => x.unit === u.key).map((x) => `<span class="tq-caught-tag" title="${esc(`one of the planted checks: the ${x.kind === "mapping" ? "mapping" : "value"} was shown as “${x.shown}” — well spotted, nothing to correct`)}">planted check ✓</span>`).join("")
       + (ctx.plants || []).filter((p) => p.unit === u.key).map((p) => `<span class="tq-plant tq-plant-${esc(p.status)}" title="${esc(`planted for ${p.coder}: the ${p.field} shown as “${p.planted}” (it is “${p.original}”) — ${p.status}`)}">planted · ${esc(p.coder)} ${p.status === "caught" ? "✓" : p.status === "missed" ? "✗" : "…"}</span>`).join("")
@@ -545,7 +591,7 @@ export function blockHtml(block, ctx) {
   // what the task shows in place of a unit's value (`task.shown`, paperlens/plants.py): drawn, never saved
   const shown = new Map((ctx.shown || []).map((s) => [s.unit, s]));
   const units = [...unitRows(block, data, vm, ctx.sampled), ...addedUnits(block, ctx.answers, vm)]
-    .map((u) => (shown.has(u.key) ? { ...u, row: { ...(u.row || {}), [shown.get(u.key).field]: shown.get(u.key).value } } : u));
+    .map((u) => (shown.has(u.key) ? { ...u, stored: u.row, row: { ...(u.row || {}), [shown.get(u.key).field]: shown.get(u.key).value } } : u));
   const showDefs = (block.show || []).map((n) => fields.get(n)).filter(Boolean);
   const qdefs = block.questions || [];
   const addDefs = ((block.add || {}).fields || []);

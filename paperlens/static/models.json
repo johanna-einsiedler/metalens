@@ -1377,6 +1377,22 @@
       "in": 1.5,
       "out": 9.0
     },
+    "gpt-6.2-astra-healthcare": {
+      "in": 8.0,
+      "out": 40.0
+    },
+    "gpt-6.2-sol-healthcare": {
+      "in": 2.0,
+      "out": 10.0
+    },
+    "gpt-6-astra-healthcare": {
+      "in": 10.0,
+      "out": 50.0
+    },
+    "gpt-6.1-sol-healthcare": {
+      "in": 2.0,
+      "out": 10.0
+    },
     "gemini-2.0-flash-exp-image-generation": {
       "in": 0.0,
       "out": 0.0
@@ -1634,5 +1650,5 @@
       "out": 10.0
     }
   },
-  "generated_at": "2026-11-23T06:41:30Z"
+  "generated_at": "2026-11-30T06:43:13Z"
 }
