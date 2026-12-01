@@ -3320,7 +3320,8 @@ class PaperEdit(BaseModel):
     year: int | None = None
     journal: str | None = None
     authors: list[str] | None = None
-    fields: dict | None = None         # declared paper-level fields → paper_metadata.<name>
+    fields: dict | None = None         # declared paper-level fields → paper_metadata.<name> (the whole value)
+    patch: list[dict] | None = None    # [{field_path, value}]: set these cells of declared fields, the rest stays as stored
 
 
 @app.patch("/api/documents/{document_id}/paper")
@@ -3329,7 +3330,11 @@ def edit_document_paper(document_id: str, body: PaperEdit, db=Depends(get_db),
     """Owner-only: correct the paper identity (title / year / venue / authors) shown in the
     Study-information panel. The paper row is DOI-deduped, so this applies to every document
     that shares the paper. A coder of the dataset may set the declared paper-level ``fields``
-    — in their coding (paperlens/coders.py); the identity stays the owner's."""
+    — in their coding (paperlens/coders.py); the identity stays the owner's.
+
+    ``fields`` replaces a declared field's whole value (a table with a row added or removed);
+    ``patch`` sets single cells (``table_inventory[2].page``) on the metadata as stored, so the
+    saves of two cells may cross on the wire and both land — a cell edit travels this way."""
     from . import coders
     role, _ds = _doc_reader(db, document_id, who)
     if role is None:
@@ -3351,21 +3356,28 @@ def edit_document_paper(document_id: str, body: PaperEdit, db=Depends(get_db),
         if not row[0]:
             raise HTTPException(status_code=400, detail="Document has no paper record.")
         out["paper"] = records.update_paper_fields(db, str(row[0]), fields)
-    if body.fields:
+    if body.fields or body.patch:
         # only fields the document's preset DECLARED at paper level are editable here —
         # anything else would silently invent a column in the export
         spec = records.schema_spec(db, row[1]) if row[1] else None
         declared = {f["name"] for f in ((spec or {}).get("paper") or {}).get("fields") or []}
-        unknown = sorted(set(body.fields) - declared)
+        from . import contract
+        patched = [(contract.path_tokens(p.get("field_path")) or [None])[0] for p in body.patch or []]
+        if any(not isinstance(n, str) for n in patched):
+            raise HTTPException(status_code=422, detail="a patch names a field_path and a value")
+        unknown = sorted((set(body.fields or {}) | set(patched)) - declared)
         if unknown:
             raise HTTPException(status_code=422, detail=(
                 f"Not declared paper-level fields of this preset: {', '.join(unknown)}"))
-        if role == "coder":
-            out.update(coders.set_paper_fields(db, document_id, who.user_id, body.fields))
-        else:
-            out.update(records.set_paper_metadata_fields(
-                db, document_id, body.fields, verifier_user_id=who.user_id,
-                verifier_kind="maintainer" if who.user_id else "community"))
+        try:
+            if role == "coder":
+                out.update(coders.set_paper_fields(db, document_id, who.user_id, body.fields, patch=body.patch))
+            else:
+                out.update(records.set_paper_metadata_fields(
+                    db, document_id, body.fields, patch=body.patch, verifier_user_id=who.user_id,
+                    verifier_kind="maintainer" if who.user_id else "community"))
+        except ValueError as exc:                                # a cell of a row the stored table does not have
+            raise HTTPException(status_code=422, detail=str(exc))
     return out
 
 

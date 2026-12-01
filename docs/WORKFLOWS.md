@@ -456,8 +456,13 @@ release freezes the dataset's rows with its badge (`credibility.validations`).
 
 A **chain** (`paperlens/chains/<chain>/`) is registered code a workflow runs per paper — the
 project-specific knowledge (prompts, taxonomy, rules) is the chain's content, the engine knows the
-registry (`paperlens/chains/__init__.py`, the pattern of `checks.REGISTRY`). A step of kind `pass`
-names a pass at its PIN:
+registry (`paperlens/chains/__init__.py`, the pattern of `checks.REGISTRY`). The bundled chains are
+the tuple `CHAINS`; a chain installed beside the engine — a project's own package with `CHAIN_ID`
+and `register()`, `pip install -e` from its repository — is named in `PAPERLENS_CHAINS`
+(os.pathsep-separated importable module names) and loads after them; a bundled id wins, so a
+rendered copy in the engine and the package it came from never register twice (the `robustness`
+chain is such a copy: `metalens/sync/render.py` of the Robustness-at-Scale project writes it). A
+step of kind `pass` names a pass at its PIN:
 
 ```jsonc
 {"id": "estimands", "kind": "pass", "pass": "genai_work.estimands@3f1a9c2e", "reads": ["exhibits"],
@@ -587,7 +592,18 @@ A step of kind `compute` runs a chain's registered deterministic code per paper,
  "preset": "genai-work-extraction@ddf3b7fd", "dataset": "extraction"}
 {"id": "route", "kind": "compute", "fn": "genai_work.route", "edits": "extraction", "writes": ["paper.routed", "paper.route_reasons"],
  "findings": ["record"], "params": {"threshold": 6}}
+{"id": "grade", "kind": "compute", "fn": "robustness.grade", "edits": "tables", "reads": ["reproduced"],
+ "writes": ["reproduction", "cells_graded", "cells_matched", "sign_flips", "sample_mismatch", "failure_reason", "paper.match_rate", "…"]}
 ```
+
+`reads` names earlier pass steps (the pass's name is the key of `ctx.read`) and earlier DATA steps —
+an extract step, a compute that makes documents — by their step id: `ctx.read("reproduced")` is
+that step's document for the paper in the shape of the one the compute edits (`{document_id,
+records: [{id, entry_index, field_values}], paper_metadata}`), so a compute can write on one
+dataset of a group what another says about the same paper (the robustness workflow's `headlines`
+reads the claims, its `grade` the re-estimations, both edit the tables). The compute's registration
+declares the names it reads; a data read waits for the step's document the way a pass read waits
+for the output, and fails the paper when that step failed for it.
 
 A compute that PRODUCES documents (`preset`, an optional `dataset` role) builds one document per
 paper from the outputs of the passes it `reads` (`ctx.read`, `ctx.pages`, `ctx.paper`,
@@ -689,14 +705,24 @@ works: a click on a cited cell answers `grid.flag` (`{"question", "answer"}`: it
 `sep` and shows each part once where it holds — over every cited cell, a panel, a column or a row,
 else in the cell — and a click on a part answers the mapping question for every cell it covers
 (with `note`, "wrong: <part>" is written into that question's answer, so the coding says which part
-was wrong); a click on any other cell adds it as a unit the extraction missed, its panel, row, column
+was wrong). A part of `parts` may name `passages`, the evidence sources a cited cell carries for it
+(an evidence row on the cell's own path, `paper_metadata.<table>[i]`, whose `source` is one of them):
+each passage found gets a page tag beside the part that opens it in the PDF — taken from a cell the
+part covers, else from another cited cell of the grid whose own mapping has that part (an attention
+check shows a cell another cell's part; its passage is then that cell's, never the shown cell's
+own) — and `first_passage: true` shows only the first source that has one. A part without a passage
+has no tag; the row of a flagged cell leaves the parts' passages to the parts. A click on any other cell adds it as a unit the extraction missed, its panel, row, column
 and value (`grid.value`) filled in. Beneath the grid only what needs words is listed as rows: the
 flagged units (✕ takes the flags back), the added ones, any the grid could not place. `confirm`
 (`{"label", "answers", "paper"?}`) is one button that gives every unit its `answers` for the
 questions still open (where their `required_when` holds) and the paper its `paper` answers; the
 cells show ✓ once confirmed. The owner reads the same grid and every unit as a row. The extraction
 check (`genai-work-check`) works so: the drawn table with its mapping, a click per error, then
-"Everything else correct".
+"Everything else correct". Its parts open the passages the GenAI chain gives each cited cell: the
+task's sentence (`task`), the arm's and the reference arm's (`arm`, `reference arm`), the outcome's
+(`outcome`), the words that place the cell in its exhibit before the subgroup's own sentence
+(`placement`, `subgroup`), and the horizon's (`horizon`); `scripts/cell_passages.py <run>` adds them,
+from the run's stored pass outputs and without a model call, to documents built before.
 
 **Planted errors.** A template with a `flags` block may say `plants: {"share", "seed", "kinds"}`
 (`paperlens/plants.py`): about `share` of each coder's papers show one deliberate error on the

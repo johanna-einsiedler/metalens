@@ -80,10 +80,9 @@ def test_the_seeder_lifts_the_readings_onto_the_pass_outputs() -> None:
     assert len(SEED.pages_for(PROJECT, RID)) > 5
 
 
-@pytest.mark.skipif(not _project_ok() or not (PROJECT / "labeling" / "metalens" / "import_pilot" / f"{RID2}.pdf").exists(), reason="the review project is not on this machine")
-def test_the_seeded_chain_reproduces_the_projects_import_file(monkeypatch) -> None:
-    if not _db_ok():
-        pytest.skip("no Postgres")
+def _seeded_run(monkeypatch):
+    """The genai-work-chain run of the project's paper RID2 on its supplied pass outputs (no model call):
+    ``(conn, client, headers, dataset id, run id, pdf sha)``."""
     _force_local(monkeypatch)
     monkeypatch.setattr(providers, "generate_json", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no model call expected")))
     conn = records.connect(); records.init_db(conn)
@@ -108,6 +107,14 @@ def test_the_seeded_chain_reproduces_the_projects_import_file(monkeypatch) -> No
         r = c.post(f"/api/workflow-runs/{rid}/passes/{s['step']}/{sha}", headers=H,
                    json={"output": s["output"], "role": s["role"], "pass_index": s["pass_index"], "prompt_sha256": s["prompt_sha256"], "stability": s["stability"]})
         assert r.status_code == 200, (s["step"], s["role"], r.text)
+    return conn, c, H, ds, rid, sha
+
+
+@pytest.mark.skipif(not _project_ok() or not (PROJECT / "labeling" / "metalens" / "import_pilot" / f"{RID2}.pdf").exists(), reason="the review project is not on this machine")
+def test_the_seeded_chain_reproduces_the_projects_import_file(monkeypatch) -> None:
+    if not _db_ok():
+        pytest.skip("no Postgres")
+    conn, c, H, ds, rid, sha = _seeded_run(monkeypatch)
     view = c.get(f"/api/workflow-runs/{rid}", headers=H).json()
     s_by = {s["step_id"]: s for s in view["steps"]}
     problems = [(s["step_id"], s["status"], s.get("error")) for s in view["steps"] if s.get("error")] + [(p["step_id"], p["error"]) for p in view.get("papers") or [] if p.get("error")]
@@ -127,6 +134,44 @@ def test_the_seeded_chain_reproduces_the_projects_import_file(monkeypatch) -> No
     v = c.get(f"/api/documents/{docs[0]['document_id']}/view", headers=H).json()
     assert v["chain"]["kind"] == "compute" and [st_["step"] for st_ in v["chain"]["stages"]] == list(SEED.STEP_ORDER) and all(st_["supplied"] for st_ in v["chain"]["stages"])
     assert v["records"][0]["chain"]["kind"] == "match" and v["records"][0]["chain"]["support"]["k"] >= 1
+    conn.close()
+
+
+@pytest.mark.skipif(not _project_ok() or not (PROJECT / "labeling" / "metalens" / "import_pilot" / f"{RID2}.pdf").exists(), reason="the review project is not on this machine")
+def test_the_part_passages_of_a_built_document_are_added_back_from_the_stored_outputs(monkeypatch) -> None:
+    """The chain's document carries a passage per part of each cited cell; with them removed (a
+    document built before the chain wrote them), the backfill rebuilds the document in memory and
+    adds each one back on its stored cell — located in the PDF, nothing else touched, and running
+    again adds nothing."""
+    if not _db_ok():
+        pytest.skip("no Postgres")
+    from paperlens.chains.genai_work import document as D, passages as PG
+    conn, c, H, ds, rid, sha = _seeded_run(monkeypatch)
+    assert c.get(f"/api/workflow-runs/{rid}", headers=H).json()["status"] == "done"
+    doc = conn.execute("SELECT id::text, paper_metadata_raw FROM extraction_document WHERE run_id = %s::uuid AND step_id = 'extraction'", (rid,)).fetchone()
+    did, cells = doc[0], doc[1]["exhibit_cells"]
+    q = """SELECT field_path, source, snippet, child_rid, page, rect IS NOT NULL FROM evidence_span
+           WHERE document_id = %s::uuid AND source = ANY(%s) AND field_path LIKE 'paper_metadata.exhibit_cells[%%' ORDER BY field_path, source"""
+    built = conn.execute(q, (did, list(D.PART_SOURCES))).fetchall()
+    assert built and {r[1] for r in built} <= {"task", "arm", "reference arm", "outcome"}        # the project's outputs predate subgroups, horizons, placement
+    assert all(r[3] == cells[int(r[0].split("[")[1].rstrip("]"))]["_rid"] for r in built)        # each on its cell, by the cell's row id
+    assert any(r[5] for r in built)
+    others = conn.execute("SELECT count(*) FROM evidence_span WHERE document_id = %s::uuid", (did,)).fetchone()[0] - len(built)
+    with conn.transaction():
+        conn.execute("DELETE FROM evidence_span WHERE document_id = %s::uuid AND source = ANY(%s) AND field_path LIKE 'paper_metadata.exhibit_cells[%%'",
+                     (did, list(D.PART_SOURCES)))
+    lines: list[str] = []
+    dry = PG.backfill(conn, rid, log=lines.append)
+    assert dry == {"documents": 1, "rows": len(built), "unmatched": 0} and conn.execute(q, (did, list(D.PART_SOURCES))).fetchall() == []
+    assert f"{len(cells)}/{len(cells)} cells matched" in lines[0]
+    done = PG.backfill(conn, rid, apply=True, log=lines.append)
+    assert done["rows"] == len(built)
+    again = conn.execute(q, (did, list(D.PART_SOURCES))).fetchall()
+    assert [r[:5] for r in again] == [r[:5] for r in built] and [r[5] for r in again] == [r[5] for r in built]
+    assert conn.execute("SELECT count(*) FROM evidence_span WHERE document_id = %s::uuid", (did,)).fetchone()[0] - len(again) == others
+    assert PG.backfill(conn, rid, apply=True, log=lines.append)["rows"] == 0                # nothing twice
+    v = c.get(f"/api/documents/{did}/view", headers=H).json()
+    assert sum(1 for e in v["evidence"] if e["source"] in D.PART_SOURCES and (e["field_path"] or "").startswith("paper_metadata.exhibit_cells[")) == len(built)
     conn.close()
 
 

@@ -1278,37 +1278,64 @@ function wireStudyIdentity(box) {
   });
 }
 
-// A declared paper-level field edit → paper_metadata.<name> on THIS document (audited).
-function savePaperField(path, value) {
-  return api.updatePaper(DATA.document_id, { fields: { [path]: value } })
-    .then((r) => { if (r && r.paper_metadata) DATA.paper_metadata = r.paper_metadata; })
-    .catch((e) => alert("save failed: " + e.message));
-}
-
-// A cell inside a paper-level TABLE ("statements[2].text"): the API takes declared field names,
-// so the whole table goes, with the cell set on the page's copy.
+// A declared paper-level field edit → paper_metadata.<name> on THIS document (audited): a field's
+// value ("inventory_note") or one cell of a paper-level TABLE ("table_inventory[2].page").
+//
+// As with a record's cell (saveFieldEdit): the page's copy changes AT ONCE and only the edited
+// cell travels (`patch`); the server sets it on the metadata as stored, so the saves of different
+// cells may cross on the wire and all land. Two edits of the SAME cell go out in order; a row
+// added or removed (savePaperRows) waits for every save before it and holds every save after it.
+// (Before, a cell save sent the WHOLE table as the page knew it, and the page's copy changed only
+// once the server had answered: a cell typed just before "＋ row", or two cells typed one after
+// the other, were overwritten by the save that followed — the row came back empty.)
+const paperKey = (data) => `paper:${data.document_id}`;      // the paper's saves, in PENDING and LAST beside the records'
 function savePaperPath(path, value) {
-  const m = /^([A-Za-z_][A-Za-z0-9_]*)(.*)$/.exec(String(path));
-  if (!m || !m[2]) return savePaperField(path, value);
-  const pm = JSON.parse(JSON.stringify(DATA.paper_metadata || {}));
-  setByPath(pm, path, value);
-  return savePaperField(m[1], pm[m[1]]);
+  const data = DATA;                                         // the paper the edit was made on, whatever is open when the answer comes
+  if (!data.paper_metadata) data.paper_metadata = {};
+  const was = getByPath(data.paper_metadata, path);
+  setByPath(data.paper_metadata, path, value);               // now — later saves and renders see it
+  return queueSave(paperKey(data), path, () => api.updatePaper(data.document_id, { patch: [{ field_path: path, value }] }, { keepalive: true }))
+    .catch((e) => {
+      if (getByPath(data.paper_metadata, path) === value) setByPath(data.paper_metadata, path, was);
+      alert("save failed: " + e.message);
+    });
 }
-// ＋ row / ✕ on a paper-level table: the table is saved whole, then the view redrawn.
+// A row added to or removed from a paper-level table: the page's copy changes and is redrawn at
+// once, then the table travels whole — taken from the page's copy when its turn in the queue
+// comes, so it carries every cell edit made before it.
+function savePaperRows(name, change, rerender) {
+  const data = DATA, key = paperKey(data);
+  if (!data.paper_metadata) data.paper_metadata = {};
+  const before = Array.isArray(data.paper_metadata[name]) ? data.paper_metadata[name] : [];
+  const after = change(before);
+  data.paper_metadata[name] = after;
+  rerender();
+  const first = [...(PENDING.get(key) || [])];
+  return track(key, `${key}|*`, Promise.allSettled(first).then(() => api.updatePaper(data.document_id,
+    { fields: { [name]: JSON.parse(JSON.stringify(data.paper_metadata[name] || [])) } })))
+    .catch((e) => {
+      if (data.paper_metadata[name] === after) { data.paper_metadata[name] = before; if (data === DATA) rerender(); }
+      alert("save failed: " + e.message);
+    });
+}
+// a row made on the page carries its permanent id from the start (the server keeps an id a row
+// arrives with, contract.ensure_row_ids), so the page's copy never has to wait for the answer
+function newRowId() {
+  const b = new Uint8Array(4); crypto.getRandomValues(b);
+  return "n" + [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// ＋ row / ✕ on a paper-level table
 function wirePaperTableRows(box, rerender) {
-  box.querySelectorAll(".rv-addrow").forEach((b) => (b.onclick = async () => {
-    const name = b.dataset.path;
-    const pm = DATA.paper_metadata || {};
-    const rows = Array.isArray(pm[name]) ? JSON.parse(JSON.stringify(pm[name])) : [];
-    rows.push(JSON.parse(b.dataset.blank || "{}"));
-    await savePaperField(name, rows); rerender();
+  box.querySelectorAll(".rv-addrow").forEach((b) => (b.onclick = () => {
+    const row = { ...JSON.parse(b.dataset.blank || "{}"), _rid: newRowId() };
+    return savePaperRows(b.dataset.path, (rows) => [...rows, row], rerender);
   }));
-  box.querySelectorAll(".rv-rowdel").forEach((b) => (b.onclick = async () => {
+  box.querySelectorAll(".rv-rowdel").forEach((b) => (b.onclick = () => {
     const name = b.dataset.path, i = Number(b.dataset.row);
     const pm = DATA.paper_metadata || {};
     if (!Array.isArray(pm[name]) || !(i in pm[name])) return;
     if (!confirm("Remove this row? The change is logged.")) return;
-    await savePaperField(name, pm[name].filter((_, k) => k !== i)); rerender();
+    return savePaperRows(name, (rows) => rows.filter((_, k) => k !== i), rerender);
   }));
 }
 
@@ -2136,12 +2163,31 @@ async function sendVerifyClaim(el, c, status, notes) {
 }
 
 // the column an entry is, across the panels of its table: its printed label, else its position
-function sheetColKey(r, S) {
+function sheetColBase(r, S) {
   const v = S.column ? (r.field_values || {})[S.column] : null;
   if (v != null && String(v).trim() !== "") return sheetNorm(v);
   const c = S.col_index ? (sheetCells(r, S)[0] || {})[S.col_index] : null;
   return `#${c == null || c === "" ? r.entry_index : c}`;
 }
+// {entry id: its column's key} over a table's panels. Two columns of ONE panel under the same
+// label (a table that prints "OLS" twice, or "Coefficient" over every column) are two columns:
+// the label's second, third … in printed order, aligned with another panel's second, third.
+// (Keyed by the label alone, every such column after the first was left out of the sheet.) The
+// first keeps the bare label; a later one adds its rank after two spaces, which no label holds
+// once normalised.
+function sheetColKeys(blocks, S) {
+  const keys = new Map();
+  for (const b of blocks) {
+    const nth = new Map();
+    for (const r of b.recs) {
+      const base = sheetColBase(r, S), n = (nth.get(base) || 0) + 1;
+      nth.set(base, n);
+      keys.set(r.id, n > 1 ? `${base}  ${n}` : base);
+    }
+  }
+  return keys;
+}
+function sheetColKey(r, S) { return sheetColKeys(sheetBlocks(r, S), S).get(r.id) ?? sheetColBase(r, S); }
 // the table's panels, in printed order (by label: "Panel A …" before "Panel B …"), each with its columns
 function sheetBlocks(rec, S) {
   const blocks = new Map();
@@ -2163,10 +2209,10 @@ function renderSheet(rec, def, note = null) {
     return printed != null && String(printed).trim() !== "" ? String(printed) : entryTitle(VM, r, r.entry_index);
   };
   // the table's columns: every panel's, aligned by label, in printed order
-  const keys = [], seen = new Set();
-  for (const b of blocks) for (const r of b.recs) { const k = sheetColKey(r, S); if (!seen.has(k)) { seen.add(k); keys.push({ key: k, rec: r }); } }
-  const at = (b, k) => b.recs.find((r) => sheetColKey(r, S) === k) || null;
-  const mine = sheetColKey(rec, S);
+  const keys = [], seen = new Set(), K = sheetColKeys(blocks, S);
+  for (const b of blocks) for (const r of b.recs) { const k = K.get(r.id); if (!seen.has(k)) { seen.add(k); keys.push({ key: k, rec: r }); } }
+  const at = (b, k) => b.recs.find((r) => K.get(r.id) === k) || null;
+  const mine = K.get(rec.id);
   const colOf = (key, r0) => at(blocks[0], key) || r0;                                  // the column's record in the first panel
   const edit = (r, col, text, cls = "") => RO ? esc(text) : `<span class="rv-editable sh-colname${cls}" contenteditable="plaintext-only" data-rid="${esc(r.id)}" data-col="${esc(col)}" title="click to correct it">${esc(text)}</span>`;
   const heads = keys.map(({ key, rec: r0 }) => {
@@ -2337,8 +2383,8 @@ function wireSheet(card, rec) {
   // a heading opens that column — in the open column's panel, else the first panel that has it
   card.querySelectorAll("th.sh-col[data-key]").forEach((th) => (th.onclick = () => {
     const cur = (DATA.records || []).find((r) => r.id === card.dataset.rid) || rec;
-    const blocks = sheetBlocks(cur, S), mine = blocks.find((b) => b.recs.some((r) => r.id === cur.id));
-    const pick = [mine, ...blocks].filter(Boolean).map((b) => b.recs.find((r) => sheetColKey(r, S) === th.dataset.key)).find(Boolean);
+    const blocks = sheetBlocks(cur, S), K = sheetColKeys(blocks, S), mine = blocks.find((b) => b.recs.some((r) => r.id === cur.id));
+    const pick = [mine, ...blocks].filter(Boolean).map((b) => b.recs.find((r) => K.get(r.id) === th.dataset.key)).find(Boolean);
     if (pick) selectColumn(card, pick.id);
   }));
   card.querySelectorAll(".sh-val[data-rid]").forEach((cell) => {
@@ -4108,8 +4154,8 @@ function wireTaskPanel(panel, recs) {
     b.disabled = true;
     saveAnswers(items, "confirm").then(() => rerenderKeep()).catch((e) => { b.disabled = false; failed("confirm")(e); });
   }));
-  // a unit's page tag opens its passage (and a legend line's, under a mapping grid)
-  panel.querySelectorAll(".tq-title .ev-cite[data-eids], .tq-row .tq-n .ev-cite[data-eids], .tq-legend .ev-cite[data-eids]").forEach((b) => {
+  // a unit's page tag opens its passage (and a legend line's, under a mapping grid; and a mapping part's, beside the part)
+  panel.querySelectorAll(".tq-title .ev-cite[data-eids], .tq-row .tq-n .ev-cite[data-eids], .tq-legend .ev-cite[data-eids], .tq-grid .tq-part-cite[data-eids]").forEach((b) => {
     const ids = b.dataset.eids.split(",").map(Number);
     b.onclick = (e) => { e.stopPropagation(); if (!stagePdfOpen()) togglePdf(true, false); jumpToEvidence(+b.dataset.page, ids); };
     b.onmouseenter = () => showEvidence(ids); b.onmouseleave = () => hideEvidence(ids);
@@ -4503,8 +4549,7 @@ async function acceptRow(L, recs, i) {
   try {
     await saveWholeRecord(rec, [{ field_path: `${child.key}[${list.length - 1}]`, original_value: null,
                                  final_value: `(row accepted from ${ar.from}[${i}]${src[ar.id_column] ? " " + src[ar.id_column] : ""})` }]);
-    const updated = JSON.parse(JSON.stringify(rows)); updated[i] = { ...updated[i], [ar.verdict_column]: ar.accepted };
-    await savePaperField(ar.from, updated);
+    await savePaperPath(`${ar.from}[${i}].${ar.verdict_column}`, ar.accepted);
     maybeOfferRepublish(); rerenderKeep();
   } catch (e) { list.pop(); alert(saveProblem("accept the row", e)); }
 }

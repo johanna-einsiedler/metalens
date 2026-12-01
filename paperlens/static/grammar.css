@@ -799,6 +799,9 @@ button.tq-part:hover::after { content: " ⚑"; color: var(--error); }
 .tq-part.tq-part-bad { background: var(--error-bg); color: var(--error); border-color: var(--error); }
 .tq-part-k { font-size: 9.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); margin-right: 5px; }
 .tq-part-bad .tq-part-k { color: inherit; }
+.tq-partw { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; margin: 1px 2px 1px 0; vertical-align: middle; }
+.tq-partw > .tq-part { margin: 0; min-width: 0; }
+.tq-part-cite { font-size: 9.5px; padding: 0 4px; }
 .tq-legend { margin: 10px 0 2px; font-size: 12.5px; }
 .tq-legend > summary { cursor: pointer; color: var(--accent); font-weight: 500; }
 .tq-legend-help { margin: 6px 0 4px; }

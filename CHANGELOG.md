@@ -8,6 +8,49 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The table inventory keeps what is typed into it; a table shows every column, same header or not
+
+- A coder reported that cells typed into the table inventory came back empty, nearly every time a row was added
+  and on a stable connection. Every cell of a paper-level table was saved by sending the WHOLE table as the page
+  knew it, and the page's copy changed only once the server had answered. So a cell typed just before "＋ row" was
+  overwritten by the row's own save, which was built from the copy without it, and of several cells typed one
+  after the other only the last to arrive was kept (with 0.8 s of latency: one of five). It is the fault a
+  record's cells had until they were saved one by one; the paper-level tables had been left on the old path.
+- Now a cell travels alone: `patch` on `PATCH /api/documents/{id}/paper` (`[{field_path, value}]`,
+  `table_inventory[2].page`), set on the paper metadata as stored under a row lock (the document for its owner, the
+  coding for a coder), so the saves of different cells may cross on the wire and all land. The page's copy changes
+  at once; a row added or removed is drawn at once and sent as the whole table when its turn comes, after every
+  save before it and ahead of every save after it. A row made on the page carries its id from the start. The
+  paper's saves are counted with the records' (a paper switch waits for them, leaving the page warns).
+- A cell of a row the stored table does not have, or of a field the preset does not declare, is refused (422).
+- A table whose columns share a header (two columns named "OLS", or one heading over every column) showed only
+  the first of them: the sheet took a column's label for the column, across the panels. Columns of one panel
+  under the same label are now the label's first, second, third, in printed order, each a column of its own and
+  aligned with the same one of the other panels. Nothing changes for a table whose headers differ.
+- `scripts/ui_check_inventory.py` checks both in a browser, on a slow connection.
+
+### Each part of a cell's mapping opens its own passage
+
+- In the extraction check, a cited cell is "mapped to" a task, a pair of arms, an outcome, a subgroup and a
+  timing, shown as parts over the table and under each column. Each part now has a page tag beside it that opens
+  its passage in the PDF: what the participants did for the task, what the AI arm and the reference arm each got,
+  how the outcome was measured, and, for the subgroup, the caption, panel title or note that places the cell
+  (else the subgroup's own sentence); the timing's sentence once the passes give one. A click on the part
+  itself still flags it as wrong. A part with no passage has no tag.
+- The GenAI chain's document gives every cited cell these passages as evidence rows, one per part, whose source
+  says which (`task`, `arm`, `reference arm`, `outcome`, `subgroup`, `horizon`, `placement`). The subgroup,
+  horizon and placement passages come from the review project's newer estimand and estimate passes, and are
+  verified like the other quotes when those passes run here.
+- The check template names each part's passages (`grid.mapping.parts[k].passages`, `first_passage`); the
+  template's id and the extraction contract's pin are unchanged, so the live tasks show the tags once the
+  documents carry the passages.
+- `scripts/cell_passages.py <run> [--apply]` adds the passages to documents a chain run built before: it
+  rebuilds each document in memory from the run's stored pass outputs (no model call), matches its cells to the
+  stored ones, and adds what is missing, located in the PDF. Nothing else is changed; a second run adds
+  nothing.
+- A passage cited many times in one document (each cell carries its task's sentence) is now looked for once in
+  the PDF and drawn for every row that cites it.
+
 ### Every target regressor of a column can be changed or taken out
 
 - In a joint review's "Per column" lines, a column about several coefficients (a treatment and its
@@ -21,6 +64,26 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   names no coefficient row of the column ("… (no such row)") can now be taken out as well. Columns with
   one target or none look as before; the marks in the table follow every pick, and each pick is a logged
   correction of the column, as it was for the first target.
+
+### The robustness workflow: a project's chain writes on its tables what the other datasets say
+
+- A compute step's `reads` may name earlier DATA steps (an extract step, a compute that makes documents)
+  beside pass steps: `ctx.read("<step id>")` is that step's document for the paper, in the shape of the
+  document the compute edits. The step waits for the document as it waits for a pass output and fails
+  the paper when that step failed for it. The validator says "is not an earlier pass step or data step".
+- Chains installed beside the engine: `PAPERLENS_CHAINS` names importable packages (`CHAIN_ID`,
+  `register()`), loaded after the bundled ones; a bundled id wins. `chains.reset()` for tests.
+- The `robustness` chain, rendered from the Robustness-at-Scale project's `metalens/robustness_chain`
+  package (its prompts and schemas, and two computes that run the project's own code): `robustness.headlines`
+  marks the regression columns a main estimate of a stated claim links to (from the claims document),
+  `robustness.grade` grades every withheld cell against its re-estimated value at half the last printed
+  digit (from the re-estimations document) — one verdict per column, the paper's match rate, a finding per
+  cell that did not reproduce. Two presets: `robustness-regressions` (the econ-regression-tables contract
+  plus the written fields) and `reproduced-regressions` (one entry per re-estimated regression); the
+  workflow `robustness` (three supplied datasets, the checks, both computes, the joint review, a routed
+  review of the papers with a sign flip, the release), and `robustness-regressions` / `robustness-claims`
+  for one side each. The `regression-cells` and `claims-vs-tables` checks accept the new tables preset.
+  The bundled `econ-*` workflows stay until the datasets declared on them have moved.
 
 ### A table's note is saved when it is written, not only with the verdict
 

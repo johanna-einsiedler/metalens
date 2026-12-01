@@ -65,11 +65,11 @@
                    "flag": {"question": "value_ok", "answer": "no"},
                    "mapping": {"field": "estimand_text", "sep": " · ", "question": "mapping_ok", "answer": "no", "note": "note",
                                "parts": [
-                                 {"label": "task", "help": "the work the people did, numbered T1, T2 … in this paper; what each one is: under the table"},
-                                 {"label": "arms", "help": "the group that worked with the AI, against the reference group it is compared with (people without the AI, or the same people before or after it)"},
-                                 {"label": "outcome", "help": "what was measured on the work"},
-                                 {"label": "subgroup", "help": "the part of the sample the estimate is for; full sample when it is for everyone"},
-                                 {"label": "timing", "help": "when the outcome was measured, relative to getting the AI; post-treatment when the paper names no particular time"}]},
+                                 {"label": "task", "help": "the work the people did, numbered T1, T2 … in this paper; what each one is: under the table", "passages": ["task"]},
+                                 {"label": "arms", "help": "the group that worked with the AI, against the reference group it is compared with (people without the AI, or the same people before or after it)", "passages": ["arm", "reference arm"]},
+                                 {"label": "outcome", "help": "what was measured on the work", "passages": ["outcome"]},
+                                 {"label": "subgroup", "help": "the part of the sample the estimate is for; full sample when it is for everyone", "passages": ["placement", "subgroup"], "first_passage": true},
+                                 {"label": "timing", "help": "when the outcome was measured, relative to getting the AI; post-treatment when the paper names no particular time", "passages": ["horizon"]}]},
                    "legend": {"label": "What the task, arm and outcome names stand for in this paper",
                               "help": "As the extraction describes them, each with the passage it rests on (p. opens it). Judge the mapping against the table and the paper itself, not against these descriptions.",
                               "sections": [

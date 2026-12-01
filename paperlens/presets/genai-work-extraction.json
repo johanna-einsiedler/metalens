@@ -1022,7 +1022,7 @@
         "type": "table",
         "label": "Exhibit cells",
         "evidence": "none",
-        "help": "the transcribed cells of the exhibits, one row each, with the estimate a cell was read into: what a coder checks against the print",
+        "help": "the transcribed cells of the exhibits, one row each, with the estimate a cell was read into: what a coder checks against the print. A cited cell may carry a passage per part of its mapping, as evidence rows whose source names the part: task, arm, reference arm, outcome, subgroup, horizon, placement",
         "columns": [
           {
             "name": "exhibit_id",
