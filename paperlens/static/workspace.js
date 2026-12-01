@@ -2533,23 +2533,50 @@ function askedHtml(rec, ask) {
     + `<table class="tc-asktab"><thead><tr><th>Column</th>${defs.map((f) => `<th title="${esc(f.help || "")}">${esc(f.label || formatKey(f.name))}</th>`).join("")}${RO ? "" : "<th></th>"}</tr></thead>`
     + `<tbody>${rows}</tbody></table></div>`;
 }
+// A column may be about several coefficients (a treatment and its interaction): each target is a
+// select of its own over the column's coefficient rows — another row replaces that target, the
+// first option takes it out — and "＋ another…", the last option, opens one more select under them.
+// A row that is a target already is offered by its own select only, so no row is named twice.
 function targetPick(r, S) {
   const opts = sheetCells(r, S).map((c, i) => ({ c, i }))
     .filter(({ c }) => String(c[S.row_label] ?? "").trim() !== "" && (!S.row_type || sheetNorm(c[S.row_type]) === "coefficient"));
-  const ts = sheetTargets(r, S), cur = ts[0] || null;
-  const at = cur ? opts.findIndex(({ c }) => { const t = isTarget(r, c, S); return t && t.idx === cur.idx && t.label === cur.label; }) : -1;
-  return `<select class="tc-target"${RO ? " disabled" : ""} title="${esc(cur && cur.why ? `why: ${cur.why}` : "the coefficient the column is about")}">`
-    + `<option value=""${at < 0 ? " selected" : ""}>${cur && at < 0 ? `${esc(String(cur.label ?? "?"))} (no such row)` : "— none —"}</option>`
-    + opts.map(({ c, i }, k) => `<option value="${i}"${k === at ? " selected" : ""}>${esc(String(c[S.row_label]))}</option>`).join("") + `</select>`
-    + (ts.length > 1 ? ` <span class="muted">+ ${esc(ts.slice(1).map((t) => String(t.label ?? "?")).join(", "))}</span>` : "");
+  const ts = sheetTargets(r, S);
+  // the option each target sits on; -1: it names no coefficient row of this column
+  const at = ts.map((cur) => opts.findIndex(({ c }) => { const t = isTarget(r, c, S); return t && t.idx === cur.idx && t.label === cur.label; }));
+  // a select's rows: its own target's, and those no target sits on
+  const rows = (k) => opts.map(({ c, i }, o) => (o !== at[k] && at.includes(o) ? ""
+    : `<option value="${i}"${o === at[k] ? " selected" : ""}>${esc(String(c[S.row_label]))}</option>`)).join("");
+  const free = rows(-1), more = !RO && ts.length > 0 && free !== "";
+  const pick = (k) => {
+    const cur = ts[k] || null;
+    return `<div class="tc-tg"><select class="tc-target" data-k="${k}"${RO ? " disabled" : ""} title="${esc(cur && cur.why ? `why: ${cur.why}` : "the coefficient the column is about")}">`
+      + `<option value="">${ts.length > 1 ? "— remove —" : "— none —"}</option>`
+      + (cur && at[k] < 0 ? `<option selected disabled>${esc(String(cur.label ?? "?"))} (no such row)</option>` : "")
+      + rows(k) + (more ? `<option value="__more__">＋ another…</option>` : "") + `</select></div>`;
+  };
+  return (ts.length ? ts : [null]).map((_, k) => pick(k)).join("")
+    + (more ? `<div class="tc-tg" hidden><select class="tc-tgnew" data-k="${ts.length}" title="another target regressor: only when the column's claim rests on several jointly (a treatment and its interaction)">`
+      + `<option value="">— which row? —</option>${free}</select></div>` : "");
 }
 function wireAsked(card) {
   card.querySelectorAll(".tc-asktab tr[data-rid]").forEach((tr) => {
     const r = (DATA.records || []).find((x) => x.id === tr.dataset.rid); if (!r) return;
     linkCells(tr, r);
     wireControls(tr, (path, val) => saveFieldEdit(r, tr, path, val, curVal(r, path)), true);
-    const sel = tr.querySelector(".tc-target");
-    if (sel && !RO) sel.onchange = () => setTarget(r, sel.value === "" ? null : +sel.value);
+    const fresh = tr.querySelector(".tc-tgnew"), tgs = tr.querySelectorAll(".tc-target, .tc-tgnew");
+    // a pick is saved, then the panel is redrawn: until then the line's selects stand still, since
+    // each knows its target by its place in the list and a second pick would land on the wrong one
+    const pickTarget = (sel) => { tgs.forEach((el) => (el.disabled = true)); setTarget(r, +sel.dataset.k, sel.value === "" ? null : +sel.value); };
+    if (!RO) tr.querySelectorAll(".tc-target").forEach((sel) => (sel.onchange = () => {
+      if (sel.value !== "__more__") { pickTarget(sel); return; }
+      // "＋ another…" is no target: the select goes back to its own, and the rows not yet a target open under the last
+      sel.selectedIndex = [...sel.options].findIndex((o) => o.defaultSelected);
+      fresh.parentElement.hidden = false; fresh.focus();
+    }));
+    if (fresh) {
+      fresh.onblur = () => { if (!fresh.disabled) fresh.parentElement.hidden = true; };   // left without a choice, it closes
+      fresh.onchange = () => { if (fresh.value !== "") pickTarget(fresh); };
+    }
     const del = tr.querySelector(".tc-coldel");
     if (del) del.onclick = async () => {
       if (!confirm(`Delete column ${tr.querySelector("th").textContent.trim()} of this table? Its cells go with it; this cannot be undone.`)) return;
@@ -2558,24 +2585,26 @@ function wireAsked(card) {
     };
   });
 }
-// a new target regressor for a column: the first target replaced (a table row keeps its other
-// columns but the reason, which named the old one), the others kept; then the marks are redrawn
-async function setTarget(r, i) {
+// a column's target regressors after a pick: target k replaced by the cell at i (a table row keeps
+// its other columns but the reason, which named the old one), taken out when i is null, added when
+// k is one past the last; the others kept, in their order. Then the marks are redrawn.
+async function setTarget(r, k, i) {
   const S = sheetSpec(), fv = r.field_values || {};
   const old = Array.isArray(fv[S.target]) ? fv[S.target] : [];
   const c = i == null ? null : sheetCells(r, S)[i] || {};
   const def = (VM.fieldIndex.get(S.target) || {}).field || {};
-  let first = null;
+  let row = null;
   if (c) {
     if (def.type === "table") {
       const cols = (def.columns || []).map((x) => (typeof x === "string" ? x : x.name));
       const lab = cols.find((n) => n !== S.row_index && n !== "why") || "name";
-      first = { ...(old[0] && typeof old[0] === "object" ? old[0] : {}), [lab]: c[S.row_label], [S.row_index]: c[S.row_index] ?? i };
-      if (cols.includes("why")) first.why = null;
-    } else first = c[S.row_label];
+      row = { ...(old[k] && typeof old[k] === "object" ? old[k] : {}), [lab]: c[S.row_label], [S.row_index]: c[S.row_index] ?? i };
+      if (cols.includes("why")) row.why = null;
+    } else row = c[S.row_label];
   }
-  const now = first == null ? old.slice(1) : [first, ...old.slice(1)];
-  await saveFieldEdit(r, null, S.target, now, old);
+  const now = old.slice();
+  if (row == null) now.splice(k, 1); else now.splice(k, 1, row);
+  if (now.length !== old.length || row != null) await saveFieldEdit(r, null, S.target, now, old);
   renderPanel();
 }
 function columnSectionHtml(rec) {

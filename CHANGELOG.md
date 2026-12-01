@@ -51,6 +51,20 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - A passage cited many times in one document (each cell carries its task's sentence) is now looked for once in
   the PDF and drawn for every row that cites it.
 
+### Every target regressor of a column can be changed or taken out
+
+- In a joint review's "Per column" lines, a column about several coefficients (a treatment and its
+  interaction) showed a select for its first target regressor only; the others were printed after it as
+  plain text ("+ No Data × PurchaseTier") and could be neither changed nor removed, and a second target
+  could not be added. Each target now has a select of its own over the column's coefficient rows: another
+  row replaces that target (its reason is cleared, since it named the old one), the first option takes it
+  out ("— remove —"; "— none —" when it is the only one), and the others stay as they are, in their order.
+  The select's last option, "＋ another…", opens one more select under them for a further target. A row
+  that is a target already is offered by its own select only, so no row is named twice. A target that
+  names no coefficient row of the column ("… (no such row)") can now be taken out as well. Columns with
+  one target or none look as before; the marks in the table follow every pick, and each pick is a logged
+  correction of the column, as it was for the first target.
+
 ### The robustness workflow: a project's chain writes on its tables what the other datasets say
 
 - A compute step's `reads` may name earlier DATA steps (an extract step, a compute that makes documents)
