@@ -6,6 +6,7 @@
   "title": "Robustness at Scale: tables, claims and re-estimations",
   "tagline": "The regression tables, the claims and the re-estimated values of the same papers, three linked datasets, one process: uploaded from the pipeline, checked against each other, the headline columns and the reproduction verdicts written on the tables, reviewed paper by paper, released together.",
   "description": "One workflow over three datasets of the Robustness-at-Scale pipeline: every new paper's tables, claims and re-estimation files enter the group together with its PDF; each side is re-checked against its contract, the printed cells against each other, the cited estimates against the paper's own tables; then two deterministic steps write on the tables what the other two sides say about each column — whether a main estimate of a stated claim links to it (a headline result), and how its re-estimation from the deposited code graded at printed precision — and a joint review walks both sides of each paper before the datasets are released as one. Everything that needs the replication package, Stata or a sandboxed agent (the data check, the workspace, the re-estimation, the provenance) runs in the pipeline; Metalens holds its outputs and puts the hand decisions in front of reviewers.",
+  "hidden": true,
   "authors": [
    {
     "family": "Einsiedler",

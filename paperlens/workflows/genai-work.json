@@ -6,6 +6,7 @@
     "title": "GenAI at work — validation of the extraction",
     "tagline": "The pipeline's record of each paper checked by coders in three tasks over the one record: a blind judgment of design and units by two coders, one exhibit's cells against the print, every routed flag resolved.",
     "description": "One workflow over one dataset — the pipeline's record of every paper, uploaded as an import file with the PDF (the quoted passages highlighted) — and three review tasks over it, each a review template the coders work through, answering its questions into their own coding. Judgment: the study's screening and design from the PDF alone, the units as extracted (tasks, arms, outcomes, subgroups, horizons) with the coder's categories, the abstract's sentences against their units — two coders per paper, blind to the model's categories and to the numbers. Extraction check: one exhibit per paper drawn at random among those the estimates cite, every cited cell as printed against its unit, misses added, a full-review flag. Routed papers: a paper whose record contradicts an inclusion criterion, whose headline estimate scores high on the checks, or that a coder flagged — every flag resolved. The record is checked by the pipeline's deterministic rules on arrival and by its contract after the coding. The people are added to the project; each task assigns its papers to them; the release waits for every assigned verdict.",
+    "hidden": true,
     "authors": [
       {
         "family": "Einsiedler",

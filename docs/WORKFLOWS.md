@@ -786,6 +786,16 @@ the presets' concept DOIs, `isSourceOf` to the dataset releases built with it). 
 `CITATION.cff`, `README.md`. A run records the release number whose document it matched exactly
 (`workflow_run.workflow_release`); the citation on the card names the concept DOI, else the page.
 
+A workflow leaves the page in its file: `meta.hidden: true` takes it off `/workflows` and out of
+the pickers (New project, a dataset's "Add to a workflow"). Its id, its contract (the flag is not
+part of it) and its card page stay, a project declared on it runs on, and `POST /api/projects`
+still makes one by id. Four are listed: `genai-work-chain`, `masem`, `masem-indirect` and `econ`.
+Taken down: `genai-work` (the chain replaced it), `robustness` (the three-dataset workflow of the
+Robustness-at-Scale project, run by id) and the single-dataset ones (`econ-regressions`,
+`econ-claims`, `robustness-regressions`, `robustness-claims`). The `robustness*` files are
+rendered from the pipeline's repository (`metalens/workflows/`), so their flag is set there.
+`tests/test_workflow_spec.py` holds the list.
+
 ## Provenance
 
 A document remembers its run and step; a release remembers its run and the gate states; the

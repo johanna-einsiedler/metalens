@@ -234,6 +234,7 @@ details.addmenu { position: relative; display: inline-block; }
 /* My Workspace: sectioned hub (Datasets + Analyses) */
 .ws-section { margin: 0 0 34px; }
 .ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ws-head[hidden] { display: none; }   /* display:flex would otherwise defeat [hidden] (the Dashboards page with one kind only) */
 .ws-head h3 { margin: 0; }
 .ws-hint { margin: 2px 0 14px; font-size: 12.5px; }
 .btn-sm { padding: 5px 12px; font-size: 12.5px; }

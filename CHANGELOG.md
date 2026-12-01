@@ -8,6 +8,25 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The Workflows page lists four workflows; the Dashboards page shows only what there is
+
+- The public Workflows page lists four: *Economics articles: tables and claims* (`econ`), *GenAI at work — the
+  extraction chain and its validation* (`genai-work-chain`), *MASEMiner direct information* (`masem`) and the new
+  *MASEMiner indirect information* (`masem-indirect`). Two left the page and the New-project list
+  (`meta.hidden`): `genai-work`, the earlier GenAI-at-work workflow the chain replaced, and `robustness`, the
+  three-dataset workflow of the Robustness-at-Scale project. Both keep their id, their contract (the flag is not
+  part of it) and their card page; a project declared on one runs on, and `POST /api/projects` still makes one by
+  id. `robustness.json` is rendered from the pipeline's repository: the flag belongs in its copy there too.
+- `masem-indirect`: the indirect-information preset as a process, the same steps as `masem` (extraction on the
+  worker, contract check, every new entry reviewed, release). As bundled the step names no scale; a project on one
+  scale runs a copy whose extraction step carries `scale_name`, `n_items` and `item_texts` in its `params`.
+- The Dashboards page has no section for a kind with nothing in it. With external dashboards only, as today,
+  there is no "Internal dashboards · None yet" and no "External dashboards" sub-heading: the tiles stand under
+  the page's title. Both sub-headings return once a dashboard built in Metalens is published.
+- The approval queue on that page was never public (the server gives it to the moderator accounts only), but a
+  moderator saw "Awaiting approval (0) · Nothing waiting" on what looks like the public page. It now appears only
+  while a registration waits, and says that only moderators see it.
+
 ### The table inventory keeps what is typed into it; a table shows every column, same header or not
 
 - A coder reported that cells typed into the table inventory came back empty, nearly every time a row was added

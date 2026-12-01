@@ -25,6 +25,13 @@ def card_workflows(brand: brands.Brand | None = None) -> dict[str, dict]:
             if ws.has_card(spec) and (brand is None or brand.shows_preset(spec.get("meta")))}
 
 
+def listed(brand: brands.Brand | None = None) -> dict[str, dict]:
+    """What the public Workflows page shows: the workflows with a card that their file has not
+    taken down (``meta.hidden``). A hidden one is not offered and not listed; its card still
+    answers by id, and a project declared on it runs on."""
+    return {wid: spec for wid, spec in card_workflows(brand).items() if not (spec.get("meta") or {}).get("hidden")}
+
+
 def card_url(workflow_id: str) -> str:
     return f"{brands.public_url()}/workflow?id={workflow_id}"
 
@@ -104,10 +111,8 @@ def _steps(conn: psycopg.Connection, spec: dict) -> list[dict]:
 
 def inventory(conn: psycopg.Connection, brand: brands.Brand | None = None) -> list[dict]:
     out = []
-    for wid, spec in card_workflows(brand).items():
+    for wid, spec in listed(brand).items():
         meta = spec.get("meta") or {}
-        if meta.get("hidden"):                      # taken down: not offered, not listed; its card still answers by id
-            continue
         ds = _public_datasets(conn, wid)
         n_runs = conn.execute("SELECT count(*) FROM workflow_run WHERE workflow_id = %s AND status = 'done'", (wid,)).fetchone()[0]
         out.append({"id": wid, "title": meta.get("title"), "tagline": meta.get("tagline"), "description": meta.get("description"),
