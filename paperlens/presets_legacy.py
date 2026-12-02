@@ -27,7 +27,7 @@ from . import preset_spec as ps
 LEGACY_IDS = {
     "masem":       "masem-direct",
     "masem-ncs18": "masem-indirect",
-    "robustness-regressions": "econ-regression-tables",   # the same data contract (@f4c44d40), under the economics id since Dec 2026
+    "robustness-regressions": "econ-regression-tables",   # under the economics id since Dec 2026 (the contract it had, @f4c44d40, is a frozen copy where a dataset holds it)
 }
 # Presets whose files are gone. Their schema rows still exist (published catalogue
 # imports, old extractions); they render through the adapter but can't produce a prompt.

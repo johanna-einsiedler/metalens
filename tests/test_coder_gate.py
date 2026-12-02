@@ -23,7 +23,7 @@ from paperlens import records, review_gate, workflows
 from paperlens import workflow_spec as ws
 
 SPEC = {"format": 1, "id": "coded", "meta": {"title": "Coded"},
-        "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@f4c44d40", "source": "supplied"},
+        "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@7a189540", "source": "supplied"},
                   {"id": "coding", "kind": "review", "over": ["tables"], "mode": "all", "unit": "paper", "coders": 2, "blocks": "release"}]}
 
 
@@ -47,7 +47,7 @@ def test_the_grammar_takes_coders_and_the_contract_moves_with_it() -> None:
     assert ws.validate(ws.normalize(sampled))[0] == []
     # the form before — `review` on the extract step — reads as the same step and the same contract
     legacy = ws.normalize({"format": 1, "id": "coded", "meta": {"title": "Coded"},
-                           "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@f4c44d40", "source": "supplied",
+                           "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@7a189540", "source": "supplied",
                                       "review": {"mode": "all", "unit": "paper", "coders": 2, "blocks": "release"}}]})
     assert ws.validate(legacy)[0] == [] and legacy["steps"][1]["id"] == "tables_review" and legacy["steps"][1]["coders"] == 2
     assert ws.workflow_id(legacy) == ws.workflow_id(spec)
@@ -57,7 +57,7 @@ def test_a_coders_gate_assigns_waits_queues_and_is_satisfied_by_the_coders(monke
     _skip()
     conn = records.connect(); records.init_db(conn)
     owner, owner_id, _ = _account("gate-owner")
-    ds = owner.post("/api/datasets", json={"title": "Gated", "schema_id": "econ-regression-tables@f4c44d40"}).json()["id"]
+    ds = owner.post("/api/datasets", json={"title": "Gated", "schema_id": "econ-regression-tables@7a189540"}).json()["id"]
     spec = ws.normalize(copy.deepcopy(SPEC))
     _declare(conn, ds, spec, monkeypatch)
     run = owner.post(f"/api/datasets/{ds}/workflow/runs", json={}).json()

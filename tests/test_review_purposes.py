@@ -23,7 +23,7 @@ from test_workflows import _pdf, _result, _skip
 from paperlens import records, releases, review_gate, validation, workflows
 from paperlens import workflow_spec as ws
 
-PIN = "econ-regression-tables@f4c44d40"
+PIN = "econ-regression-tables@7a189540"
 
 
 def _spec(**review) -> dict:

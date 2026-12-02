@@ -1,11 +1,11 @@
 {
   "format": 1,
   "id": "econ",
-  "version": 3,
+  "version": 4,
   "meta": {
     "title": "Economics articles: tables and claims",
-    "tagline": "The regression tables and the claims of the same papers, two linked datasets, one process: uploaded from the pipeline, checked against each other, the headline columns written on the tables, reviewed paper by paper, released together.",
-    "description": "One workflow over two datasets of the Robustness-at-Scale pipeline: every new paper's tables and claims files enter the group together, each side is re-checked against its contract, the printed cells against each other, the cited estimates against the paper's own tables; a deterministic step then writes on the tables which columns carry a main estimate of a stated claim (the headline results), and a joint review walks both sides of each paper before the two datasets are released as one. The tables arrive with the pipeline's verdict on the re-estimation of each column; the re-estimated values themselves stay in the project's repository.",
+    "tagline": "Extracts the regression tables and the claims of the economics papers as two linked datasets.",
+    "description": "This workflow extracts (1) all regression tables and their contents from a paper and (2) all claims made in the abstract (or, if the article has no abstract, the introduction). Subsequently, each claim is mapped first to sentences in the introduction that relate to it and then to regression results that support it.",
     "authors": [
       {
         "family": "Einsiedler",
@@ -40,9 +40,9 @@
       "kind": "extract",
       "label": "Regression tables",
       "dataset": "tables",
-      "preset": "econ-regression-tables@f4c44d40",
+      "preset": "econ-regression-tables@7a189540",
       "source": "supplied",
-      "help": "one entry per estimated column, transcribed by the pipeline outside Metalens (metalens/sync/export.py) and uploaded here with the PDF, with the pipeline's verdict on the re-estimation of each column; the headline fields stay empty until the headline step fills them"
+      "help": "one entry per estimated regression column with every cell as printed, transcribed by the project's pipeline outside Metalens and uploaded here with the PDF; the headline fields stay empty until the headline step fills them"
     },
     {
       "id": "claims",
@@ -151,24 +151,6 @@
           "notes"
         ]
       }
-    },
-    {
-      "id": "flips",
-      "kind": "review",
-      "purpose": "routed",
-      "label": "Sign flips",
-      "over": [
-        "tables"
-      ],
-      "help": "a paper whose re-estimation reproduced a value at the right size with the wrong sign (the pipeline's verdict, uploaded with the tables): a person decides whether the published table or the transcription is wrong, or the re-estimation, whose values are in the project's repository; never holds the release",
-      "mode": "all",
-      "unit": "paper",
-      "where": {
-        "paper_metadata.n_sign_flips": {
-          "gt": 0
-        }
-      },
-      "blocks": "none"
     },
     {
       "id": "release",

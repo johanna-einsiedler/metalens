@@ -3,6 +3,7 @@
 import { api } from "/static/api.js";
 import { addPapersMenu } from "/static/addpapers.js";
 import { flowSvg, flowWidth } from "/static/flow.js";
+import { stepIcon } from "/static/step_icons.js";
 import { esc, renderMarkdown } from "/static/grammar.js";
 import { renderGrid } from "/static/gridview.js";
 
@@ -469,14 +470,14 @@ async function loadUpdateCard() {
       const state = st.state === "committed"
         ? `<span class="badge tier-human_verified">v${st.version}</span>${st.unresolved ? ` <span class="badge tier-sample_verified">${st.unresolved} new value${st.unresolved === 1 ? "" : "s"} unresolved</span>` : ""}`
         : `<span class="badge">not built yet</span>`;
-      return `<div class="ds-dashrow">🏷 Vocabulary <b>${esc(st.column)}</b> ${state}
+      return `<div class="ds-dashrow">${stepIcon("vocabulary")} Vocabulary <b>${esc(st.column)}</b> ${state}
         ${OWNER && !ANON ? `<a class="muted" href="/vocabulary?dataset=${esc(id)}">open</a>` : ""}</div>`;
     }
     if (st.type === "pages") {
       const pages = st.pages || [];
       const chips = pages.map((p) => `<a href="/pages?dataset=${esc(id)}&id=${esc(p.id)}">${esc(p.key)}</a>
         <span class="badge ${p.status === "committed" ? "tier-human_verified" : ""}">${p.status === "committed" ? `v${p.version}` : "draft"}</span>${p.stale ? `<span class="badge tier-sample_verified" title="records were added or removed since this page was written">stale</span>` : ""}`).join(" · ");
-      return `<div class="ds-dashrow">📖 ${esc(st.label || st.group + " pages")} <span class="muted">· keyed by ${esc(st.keyed_by)}</span>
+      return `<div class="ds-dashrow">${stepIcon("pages")} ${esc(st.label || st.group + " pages")} <span class="muted">· keyed by ${esc(st.keyed_by)}</span>
         ${chips || `<span class="muted">none yet</span>`}
         ${OWNER && !ANON ? ` <a class="muted" href="/pages?dataset=${esc(id)}">open</a>` : ""}</div>`;
     }
@@ -500,7 +501,6 @@ const WF_DETAIL = {};                                  // step id → its detail
 const WF_STATE = { fresh: ["tier-human_verified", "fresh"], stale: ["tier-sample_verified", "stale"], missing: ["", "not yet"],
                    draft: ["tier-sample_verified", "draft"], awaiting_review: ["tier-sample_verified", "awaiting review"],
                    blocked: ["", "blocked"], unsupported: ["", "not in this release"] };
-const WF_KIND = { extract: "⬚", agent: "⬚", check: "✓", derive: "Σ", vocabulary: "🏷", pages: "📖", crosscheck: "↔", loop: "↻", review: "👁", release: "⛁", pass: "⟶", compute: "ƒ" };
 
 let WF_SCROLLED = false;
 async function loadWorkflowCard() {
@@ -790,7 +790,7 @@ function renderWorkflowCard(host, w) {
     const me = w.viewer_coder, mineGate = me && st.gate && st.gate.coders ? (st.gate.by_coder || []).find((b) => b.user_id === me.user_id) : null;
     const codeNow = mineGate && mineGate.pending ? ` <a href="/workspace?queue=${esc(st.gate.run_id)}:${esc(st.id)}"><b>code your ${mineGate.pending} →</b></a>` : "";
     const now = st.id === cur ? ` <span class="badge wf-nowchip" title="the step the run is on">${(run.now || {}).waiting_for_you ? "waiting for you" : `<span class="spin"></span> running`}</span>` : "";
-    return `<div class="ds-dashrow wf-row${st.id === cur ? " wf-current" : ""}"><span class="wf-kind" title="${esc(st.kind)}">${WF_KIND[st.kind] || "·"}</span> <b>${esc(st.label || st.id)}</b>${purpose}${now} ${wfChip(st.state, because)} <span class="muted wf-what">${what}</span>${review}${stamp}${gate}${coders}${codeNow}${because && st.state !== "fresh" ? ` <span class="muted wf-why">— ${esc(because)}</span>` : ""}</div>`;
+    return `<div class="ds-dashrow wf-row${st.id === cur ? " wf-current" : ""}"><span class="wf-kind">${stepIcon(st.kind, st.kind)}</span> <b>${esc(st.label || st.id)}</b>${purpose}${now} ${wfChip(st.state, because)} <span class="muted wf-what">${what}</span>${review}${stamp}${gate}${coders}${codeNow}${because && st.state !== "fresh" ? ` <span class="muted wf-why">— ${esc(because)}</span>` : ""}</div>`;
   };
   const runLine = run ? (() => {
     const pr = run.progress || {}, pp = pr.papers || {};
@@ -1136,7 +1136,7 @@ async function loadTasks() {
       + `<option value=""${cfgN == null ? " selected" : ""}>${t.coders} per paper (the workflow's)</option>${[1, 2, 3].filter((n) => n !== t.coders).map((n) => `<option value="${n}"${cfgN === n ? " selected" : ""}>${n} per paper</option>`).join("")}</select>` : "";
     const matrix = OWNER && (t.assignments || []).length ? `<details class="wd-matrix"><summary class="muted">who reviews which paper (${t.assignments.length})</summary><table class="ds-cc"><thead><tr><th>Paper</th><th>Coders</th></tr></thead><tbody>${t.assignments.map((a) => `<tr><td>${esc(a.title || a.document_id)}</td><td>${a.coders.map((c) => `<span class="badge${c.done ? " tier-human_verified" : ""}" title="${c.done ? "every verdict given" : "still coding"}">${esc(c.label)}${c.done ? " ✓" : ""}</span>`).join(" ")}
         ${a.coders.some((c) => !c.done) && (OV.coders || []).length > a.coders.length ? ` <select class="wd-move" data-srid="${esc(a.step_run_id || t.step_run_id)}" data-doc="${esc(a.document_id)}" title="move this paper to another coder (the slot of the first coder who has not given a verdict)"><option value="">move to…</option>${(OV.coders || []).filter((c) => !a.coders.some((x) => x.user_id === c.user_id)).map((c) => `<option value="${esc(c.user_id)}">${esc(c.label)}</option>`).join("")}</select>` : ""}</td></tr>`).join("")}</tbody></table></details>` : "";
-    return `<div class="ds-dashrow wd-task"><span class="wf-kind" title="review">👁</span> <b>${esc(t.label)}</b> ${wfChip(g.pending ? "awaiting_review" : g.satisfied ? "fresh" : t.status, g.pending ? `${g.pending} still to check` : "")}
+    return `<div class="ds-dashrow wd-task"><span class="wf-kind">${stepIcon("review", "review")}</span> <b>${esc(t.label)}</b> ${wfChip(g.pending ? "awaiting_review" : g.satisfied ? "fresh" : t.status, g.pending ? `${g.pending} still to check` : "")}
       <span class="muted wf-what">${what}${t.template ? ` · template <code>${esc(t.template)}</code>` : ""}${t.coders ? ` · ${t.coders} coder${t.coders === 1 ? "" : "s"} per paper` : ""} · ${prog}${people}${waits}</span>
       ${mine && mine.pending ? ` <a href="${esc(t.queue)}"><b>code your ${mine.pending} →</b></a>` : OWNER && g.pending && !t.coders ? ` <a href="${esc(t.queue)}">review ${g.pending} →</a>` : ""}${cfg}${matrix}</div>`;
   }).join("");

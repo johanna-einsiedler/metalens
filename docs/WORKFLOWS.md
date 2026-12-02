@@ -35,7 +35,7 @@ the editor and is saved like any other. Nothing is stamped by a proposal.
  "card": {"file": "econ-regressions.card.md"},
  "dataset": {"unit": "paper", "key": "pdf_sha256"},
  "steps": [
-  {"id": "tables",   "kind": "extract", "preset": "econ-regression-tables@f4c44d40", "source": "supplied"},
+  {"id": "tables",   "kind": "extract", "preset": "econ-regression-tables@7a189540", "source": "supplied"},
   {"id": "contract", "kind": "check", "check": "schema", "over": ["tables"], "on_fail": "note"},
   {"id": "review",   "kind": "review", "over": ["tables"], "mode": "all", "unit": "entry", "blocks": "release"},
   {"id": "release",  "kind": "release", "gate": ["tables", "review"]}]}
@@ -805,10 +805,10 @@ The economics files — `econ*.json` with their cards, and the presets `econ-reg
 repository (its `metalens/` folder, `sync/render.py`), byte for byte: a change is made there. They
 carry what the `robustness*` workflows and the `robustness-regressions` preset held until
 December 2026; those ids are gone (a document made under `robustness-regressions` resolves to
-`econ-regression-tables`, the same data contract). The re-estimated values of that project are no
-Metalens dataset: the tables arrive with its verdict on each column (`reproduction`,
-`cells_matched` of `cells_graded`, `sign_flips`), graded in the pipeline by the chain package's
-`reproduction_fields`.
+`econ-regression-tables`). The workflow reads the paper only — the tables, the claims and the links
+between them: nothing of that project's re-estimation is in Metalens, neither its values nor a
+verdict on the tables (the tables contract of 1 December 2026, `@f4c44d40`, carried one; it stays
+a frozen copy where a dataset holds it).
 
 ## Provenance
 

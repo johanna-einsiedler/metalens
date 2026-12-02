@@ -5,6 +5,8 @@ the public datasets built with the workflow with their badges and last runs, and
 roll-up over those datasets."""
 from __future__ import annotations
 
+import os
+
 import psycopg
 
 from . import (
@@ -34,6 +36,15 @@ def listed(brand: brands.Brand | None = None) -> dict[str, dict]:
 
 def card_url(workflow_id: str) -> str:
     return f"{brands.public_url()}/workflow?id={workflow_id}"
+
+
+_TILES = os.path.join(os.path.dirname(__file__), "static", "tiles", "workflows")
+
+
+def tile_url(workflow_id: str) -> str | None:
+    """The workflow's picture on the Workflows page (``static/tiles/workflows/<id>.png``) when one
+    ships, else None (the page draws a placeholder). ``scripts/workflow_tiles.py`` draws them."""
+    return f"/static/tiles/workflows/{workflow_id}.png" if os.path.isfile(os.path.join(_TILES, f"{workflow_id}.png")) else None
 
 
 def _public_datasets(conn: psycopg.Connection, wid: str) -> list[dict]:
@@ -115,7 +126,7 @@ def inventory(conn: psycopg.Connection, brand: brands.Brand | None = None) -> li
         meta = spec.get("meta") or {}
         ds = _public_datasets(conn, wid)
         n_runs = conn.execute("SELECT count(*) FROM workflow_run WHERE workflow_id = %s AND status = 'done'", (wid,)).fetchone()[0]
-        out.append({"id": wid, "title": meta.get("title"), "tagline": meta.get("tagline"), "description": meta.get("description"),
+        out.append({"id": wid, "title": meta.get("title"), "tagline": meta.get("tagline"), "description": meta.get("description"), "tile_url": tile_url(wid),
                     "hidden": bool(meta.get("hidden")), "authors": list(meta.get("authors") or []), "keywords": list(meta.get("keywords") or []),
                     "license": meta.get("license"), "contract": ws.workflow_id(spec), "version": spec.get("version", 1),
                     "steps": [{"id": st["id"], "kind": st["kind"], "label": st.get("label")} for st in spec["steps"]],

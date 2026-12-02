@@ -32,9 +32,9 @@ def test_a_sampled_gate_draws_queues_and_counts(monkeypatch) -> None:
     sess = f"wf-{uuid.uuid4().hex[:6]}"
     who = _who(sess)
     c, H = _client(sess)
-    ds = records.create_dataset(conn, title="Sampled", schema_id="econ-regression-tables@f4c44d40", session_id=sess)["id"]; conn.commit()
+    ds = records.create_dataset(conn, title="Sampled", schema_id="econ-regression-tables@7a189540", session_id=sess)["id"]; conn.commit()
     spec = ws.normalize({"format": 1, "id": "sampled", "meta": {"title": "Sampled"},
-                         "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@f4c44d40"},
+                         "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@7a189540"},
                                    {"id": "draw", "kind": "review", "over": ["tables"], "mode": "sample", "unit": "entry", "n": 3, "seed": 11,
                                     "stratify": ["table_number"], "blocks": "next"}]})
     assert ws.validate(spec)[0] == [] and workflows.later_problems(spec) == []
@@ -98,9 +98,9 @@ def test_an_exhaustive_draw_a_release_override_and_the_catalogue_count_alike(mon
     conn = records.connect(); records.init_db(conn)
     sess = f"wf-{uuid.uuid4().hex[:6]}"
     c, H = _client(sess)
-    ds = records.create_dataset(conn, title="Few", schema_id="econ-regression-tables@f4c44d40", session_id=sess)["id"]; conn.commit()
+    ds = records.create_dataset(conn, title="Few", schema_id="econ-regression-tables@7a189540", session_id=sess)["id"]; conn.commit()
     spec = ws.normalize({"format": 1, "id": "few", "meta": {"title": "Few"},
-                         "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@f4c44d40",
+                         "steps": [{"id": "tables", "kind": "extract", "preset": "econ-regression-tables@7a189540",
                                     "review": {"mode": "sample", "n": 30, "blocks": "release"}}]})
     _declare(conn, ds, spec, monkeypatch)
     pdf = _pdf("f1")
