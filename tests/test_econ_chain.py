@@ -82,9 +82,9 @@ class _Model:
         if kind == "table":
             if self.cut_tables:
                 return '{"table_number": "Table 2", "regressions": [{"regr', "length", {"prompt": 100, "completion": 60000, "total": 60100}, "fake-1"
-            if self.empty_tables > 0:
+            if self.empty_tables > 0:                       # the header alone, the list left out: what an enforced schema made a model answer
                 self.empty_tables -= 1
-                return ok({"table_number": "Table 2", "table_title": "Schooling and earnings", "page": "3", "is_regression_table": True, "regressions": []})
+                return ok({"table_number": "Table 2", "table_title": "Schooling and earnings", "page": "3", "is_regression_table": True})
             art = re.search(r"exactly `([^`:]+)::T2::", user).group(1)
             return ok({"table_number": "Table 2", "table_title": "Schooling and earnings", "page": "3", "is_regression_table": True,
                        "regressions": [_column(art, 1, "0.120***", "(0.030)", "1,200"), _column(art, 2, "0.095**", "(0.040)", "1,150")]})
@@ -200,7 +200,8 @@ def test_a_paper_is_read_from_its_pdf_into_the_two_linked_datasets(monkeypatch) 
     assert [x["kind"] for x in model.calls] == ["inventory", "table", "stated", "map"]
     for x in model.calls:
         assert x["user"].startswith("=== PAGE 1 ===") and "## How this paper is given to you" in x["user"] and x["user"].rstrip().endswith("```")
-        assert x["system"].startswith("You read one economics research paper") and "$ref" not in json.dumps(x["schema"])
+        # the schema is in the text, its references written out; the provider is asked for JSON, not handed the schema to enforce
+        assert x["system"].startswith("You read one economics research paper") and x["schema"] is None and "$ref" not in x["user"] and '"properties"' in x["user"]
     assert [x["images"] for x in model.calls] == [[], ["PDF page 3"], [], []]                # the caption's page; the paper has no page after it
     assert [x["max_tokens"] for x in model.calls] == [8000, 60000, 16000, 32000]
     table_call = model.calls[1]["user"]
@@ -263,8 +264,9 @@ def test_a_table_that_cannot_be_read_costs_that_table_and_is_named_on_the_paper(
     run = c.post(f"/api/datasets/{wid}/workflow/runs", headers=H, json={"new_pdfs": [{"sha256": sha, "filename": "my paper (final).pdf"}]}).json(); rid = run["id"]
     r = c.post(f"/api/workflow-runs/{rid}/papers", headers=H, files={"pdf": ("my paper (final).pdf", pdf, "application/pdf")}, data={"api_key": "k", "model": "fake-model"})
     assert r.status_code == 200, r.text
-    # three attempts at the table, each cut; the paper goes on without it: the claims are read, and nothing is mapped without a call
-    assert [x["kind"] for x in model.calls] == ["inventory", "table", "table", "table", "stated"]
+    # two attempts at the table, each cut (a third would cost as much and end the same); the paper goes on without it: the
+    # claims are read, and nothing is mapped without a call
+    assert [x["kind"] for x in model.calls] == ["inventory", "table", "table", "stated"]
     ex = c.get(f"/api/workflow-runs/{rid}/passes/extract_tables/{sha}", headers=H).json()["output"]
     assert ex["regressions"] == [] and ex["tables_failed"] == ["Table 2"] and ex["failures"] == {"Table 2": "the answer was cut by the output cap"}
     assert ex["artid"] == "p" + sha[:10]                              # a file name that cannot be an id: the paper's hash stands in
@@ -276,7 +278,7 @@ def test_a_table_that_cannot_be_read_costs_that_table_and_is_named_on_the_paper(
     tv = c.get(f"/api/documents/{tdocs[0]['document_id']}/view", headers=H).json()
     assert tv["records"] == [] or all(r_.get("screened_empty") for r_ in tv["records"])
     assert tv["paper_metadata"]["inventory_note"] == "Table 2 was not extracted (the answer was cut by the output cap)"
-    # an empty answer for a table the inventory called a regression table is asked for again before it is believed
+    # an answer without its list of regressions is no answer: the table is asked for again
     model2 = _Model(); model2.empty_tables = 1; monkeypatch.setattr(providers, "generate_json", model2)
     pdf2 = _paper(sess + "b"); sha2 = _sha(pdf2)
     run2 = c.post(f"/api/datasets/{wid}/workflow/runs", headers=H, json={"new_pdfs": [{"sha256": sha2, "filename": "second.pdf"}]}).json()

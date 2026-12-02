@@ -15,7 +15,8 @@ What differs from the stage scripts, and is therefore part of each pass's pin (t
 prompt files and `INPUTS_VERSION`): the pipeline hands the model the PDF as a file; a Metalens
 pass hands it the PDF's text, page by page, FIRST in the message (so the calls on one paper share
 their beginning, which the providers bill at their cached rate), then the stage's own prompt,
-unchanged, then the JSON schema of the answer. The per-table call also shows the model the page
+unchanged, then the JSON schema of the answer — in the text; the call asks for JSON, it does not
+hand the schema to the provider to enforce. The per-table call also shows the model the page
 the table is printed on and the next one as images. The answers have the stage scripts' shapes,
 so the pipeline's own files can be supplied in place of a call.
 
@@ -32,9 +33,10 @@ import re
 from . import claims as C
 from . import text as X
 
-INPUTS_VERSION = "1"            # what the code puts around the prompts: bump it when that changes
+INPUTS_VERSION = "2"            # what the code puts around the prompts: bump it when that changes
 MAX_TABLES = 40                 # regression tables of one paper that get a call
 TABLE_ATTEMPTS = 3              # as s06: an empty or failed answer for a table is asked for again
+TABLE_CUTS = 2                  # … but an answer cut by the output cap only once: a third would cost as much and end the same
 CALLS_TABLES = 10               # what a paper's tables are planned at (calls not made are given back)
 STATED_PROTOCOL = "stated_claims_v2+ladder+test"
 MAP_PROTOCOL = "claim_map_v1+estimand+pointer+derivation"
@@ -70,29 +72,27 @@ def _cut(exc: Exception) -> bool:
     return type(exc).__name__ == "Truncated"
 
 
-def ask(ctx, task: str, *, max_tokens: int | None = None, pages: list[int] | None = None, tries: int = 2) -> dict:
-    """One answer to the stage's prompt. A provider that refuses the schema as a parameter gets
-    the request once more without it (the schema is in the text); an answer that is not a JSON
-    object is asked for again. An answer cut by the output cap is raised as it is."""
+def ask(ctx, task: str, *, need: str, max_tokens: int | None = None, pages: list[int] | None = None, tries: int = 2) -> dict:
+    """One answer to the stage's prompt: a JSON object that holds the list ``need`` (the tables,
+    the regressions, the claims). The schema is given in the text, not as a parameter of the
+    call: enforced by the provider it made the first model tried leave the optional lists out or
+    repeat a string up to the output cap (run of 2 Dec 2026). An answer that is not such an
+    object is asked for again; one cut by the output cap is raised as it is."""
     system, schema = ctx.prompt("system"), plain_schema(ctx.schema())
     user = message(ctx, task, schema)
     kw = {"pages": pages} if pages else {}
-    last: Exception | None = None
+    last = "no answer"
     for _ in range(max(1, tries)):
         try:
-            try:
-                return ctx.call(system, user, schema, max_tokens=max_tokens, **kw)
-            except (ValueError, KeyError, LookupError):
-                raise
-            except Exception as exc:                              # noqa: BLE001 - a provider's refusal of the schema is told apart below
-                if _cut(exc) or schema is None or "schema" not in str(exc).lower():
-                    raise
-                ctx.log("the provider refused the JSON schema as a parameter: asked again with the schema in the text only")
-                schema = None
-                return ctx.call(system, user, None, max_tokens=max_tokens, **kw)
-        except ValueError as exc:                                  # not a JSON object: once more
-            last = exc
-    raise RuntimeError(f"bad answer ({str(last)[:120]})")
+            ans = ctx.call(system, user, None, max_tokens=max_tokens, **kw)
+        except ValueError as exc:                                  # not a JSON object
+            last = str(exc)[:120]
+            continue
+        if not isinstance(ans.get(need), list):
+            last = f"the answer has no list {need!r}"
+            continue
+        return ans
+    raise RuntimeError(f"bad answer ({last})")
 
 
 def paper_key(ctx) -> str:
@@ -108,7 +108,7 @@ def paper_key(ctx) -> str:
 
 def inventory(ctx) -> dict:
     """Every numbered table of the paper, with the PDF page its caption is on (``pdf_page``)."""
-    out = ask(ctx, ctx.prompt("task"), max_tokens=ctx.max_tokens)
+    out = ask(ctx, ctx.prompt("task"), need="tables", max_tokens=ctx.max_tokens)
     tables = [t for t in out.get("tables") or [] if isinstance(t, dict) and str(t.get("table_number") or "").strip()]
     at = X.locate_tables(X.Pages(ctx.pages), tables)
     for t in tables:
@@ -135,13 +135,16 @@ def extract_tables(ctx) -> dict:
                 .replace("{PAGE}", str(stub.get("page") or "")).replace("{ARTID}", art).replace("{TABLE_SLUG}", slug))
         if shown:
             task += ctx.prompt("images")
-        got, why = None, "no answer"
+        got, why, cuts = None, "no answer", 0
         for attempt in range(1, TABLE_ATTEMPTS + 1):
             try:
-                ans = ask(ctx, task, max_tokens=ctx.max_tokens, pages=shown)
+                ans = ask(ctx, task, need="regressions", max_tokens=ctx.max_tokens, pages=shown, tries=1)
             except Exception as exc:                                    # noqa: BLE001 - one table's failure costs that table, not the paper
                 why = "the answer was cut by the output cap" if _cut(exc) else str(exc)[:160]
                 ctx.log(f"{num}: attempt {attempt} failed ({why})")
+                cuts += _cut(exc)
+                if cuts >= TABLE_CUTS:
+                    break
                 continue
             rs = [r for r in ans.get("regressions") or [] if isinstance(r, dict)]
             # the inventory said this table reports regressions, so an empty answer is a silent
@@ -175,7 +178,7 @@ def extract_tables(ctx) -> dict:
 def stated_claims(ctx) -> dict:
     """What the paper says it found: the abstract decides, the introduction refines; then the
     stage's own checks (anchors against the abstract, every quotation against the paper)."""
-    doc = ask(ctx, ctx.prompt("task") + ctx.prompt("adapter"), max_tokens=ctx.max_tokens)
+    doc = ask(ctx, ctx.prompt("task") + ctx.prompt("adapter"), need="claims", max_tokens=ctx.max_tokens)
     doc["claims"] = [c for c in doc.get("claims") or [] if isinstance(c, dict)]
     for c in doc["claims"]:
         c["evidence"] = [e for e in c.get("evidence") or [] if isinstance(e, dict)]
@@ -202,7 +205,7 @@ def claim_map(ctx) -> dict:
     else:
         if len(regs) > C.MAX_REGRESSIONS:
             raise ValueError(f"{len(regs)} regressions; a paper above {C.MAX_REGRESSIONS} needs the result list in slices, which is not built")
-        ans = ask(ctx, C.map_request(ctx.prompt("task") + ctx.prompt("addendum"), stated, extraction), max_tokens=ctx.max_tokens)
+        ans = ask(ctx, C.map_request(ctx.prompt("task") + ctx.prompt("addendum"), stated, extraction), need="claims", max_tokens=ctx.max_tokens)
         claims = [c for c in ans.get("claims") or [] if isinstance(c, dict)]
         for c in claims:
             c["matches"] = [m for m in c.get("matches") or [] if isinstance(m, dict)]

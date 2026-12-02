@@ -22,9 +22,10 @@ Stata, pydantic or PyMuPDF, so Metalens's worker can run it. The pipeline's stag
 command lines around these functions once a step is ported; until then ``register()`` is empty for
 that step and the stage script holds the implementation.
 
-Status (2026-11-27): prompts and schemas in place; passes, computes, checks and matchers are stubs
-(``registrations()`` returns ``{}``). Metalens still runs the bundled ``econ-*`` workflows over its
-own presets; ``sync/render.py`` ships this package into a checkout once the chain loader exists.
+Status (2026-12-02): the reading passes (inventory, extract_tables, stated_claims, claim_map), the
+headline compute and the two assembly computes are registered; the workflow ``econ-chain`` runs them
+from a PDF. The completeness check, the matcher of repeated extractions, blinding, ``classify`` and
+``leak_judge`` are not ported (their stubs register nothing).
 """
 from __future__ import annotations
 
