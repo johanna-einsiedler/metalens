@@ -78,7 +78,8 @@ class _Model:
         ok = lambda obj: (json.dumps(obj), "stop", {"prompt": 100, "completion": 20, "total": 120}, "fake-1")   # noqa: E731
         if kind == "inventory":
             return ok({"tables": [{"table_number": "Table 1", "table_title": "Summary statistics", "page": "2", "is_regression_table": False, "n_columns_estimated": 0},
-                                  {"table_number": "Table 2", "table_title": "Schooling and earnings", "page": "3", "is_regression_table": True, "n_columns_estimated": 2}]})
+                                  {"table_number": "Table 2", "table_title": "Schooling and earnings", "page": "3", "is_regression_table": True, "n_columns_estimated": 2}],
+                       "paper": {"title": "Schooling and  earnings", "authors": ["A. Author", "B. Author"], "year": 2019, "journal": None, "doi": "https://doi.org/10.1000/xyz.1."}})
         if kind == "table":
             if self.cut_tables:
                 return '{"table_number": "Table 2", "regressions": [{"regr', "length", {"prompt": 100, "completion": 60000, "total": 60100}, "fake-1"
@@ -211,6 +212,9 @@ def test_a_paper_is_read_from_its_pdf_into_the_two_linked_datasets(monkeypatch) 
     out = lambda step: c.get(f"/api/workflow-runs/{rid}/passes/{step}/{sha}", headers=H).json()      # noqa: E731
     inv, ex, st, mp = (out(s) for s in ("inventory", "extract_tables", "stated_claims", "claim_map"))
     assert [(t["table_number"], t["pdf_page"]) for t in inv["output"]["tables"]] == [("Table 1", 2), ("Table 2", 3)]
+    # the first call also reads what the paper prints about itself: a bare PDF has no other source for its title
+    assert inv["output"]["paper"] == {"title": "Schooling and earnings", "authors": ["A. Author", "B. Author"], "year": 2019, "doi": "10.1000/xyz.1"}
+    assert "## Also: the paper itself" in model.calls[0]["user"] and '"paper"' in model.calls[0]["user"] and "## Also: the paper itself" not in model.calls[1]["user"]
     assert ex["n_calls"] == 1 and ex["output"]["artid"] == "aer_1_2_3" and ex["output"]["tables_failed"] == [] and len(ex["output"]["regressions"]) == 2
     assert ex["output"]["tables"] == [{"table_number": "Table 2", "is_regression_table": True, "n_regressions": 2, "pdf_page": 3, "pages_shown": [3]}]
     assert st["output"]["abstract_source"] == "printed" and st["output"]["checks"] == {"problems": [], "warnings": []} and st["output"]["claims"][0]["evidence"][0]["pdf_page"] == 1
@@ -233,8 +237,11 @@ def test_a_paper_is_read_from_its_pdf_into_the_two_linked_datasets(monkeypatch) 
     assert c1["target_regressors"][0]["name"] == "Schooling" and c1["target_regressors"][0]["row_index"] == 0
     assert (c1["headline"], c1["n_main"], c1["main_of"], c1["pointed"]) == (True, 1, ["S1"], True) and (c2["headline"], c2["n_main"]) == (False, 0)
     assert [(t["table_number"], t["is_regression_table"]) for t in tv["paper_metadata"]["table_inventory"]] == [("Table 1", False), ("Table 2", True)]
+    assert (tv["paper_metadata"]["title"], tv["paper_metadata"]["doi"], tv["paper_metadata"]["year"]) == ("Schooling and earnings", "10.1000/xyz.1", 2019)
     assert tv["chain"]["kind"] == "compute" and [s_["step"] for s_ in tv["chain"]["stages"]] == ["inventory", "extract_tables"]
     cv = c.get(f"/api/documents/{cdocs[0]['document_id']}/view", headers=H).json()
+    assert cv["paper_metadata"]["title"] == "Schooling and earnings" and cv["paper_metadata"]["abstract_source"] == "printed"
+    assert not [f for f in c.get(f"/api/workflow-runs/{rid}", headers=H).json()["steps"] if f["step_id"].startswith("contract") and (f.get("outputs") or {}).get("findings")]   # both documents meet their contract
     claim = cv["records"][0]["field_values"]
     assert (claim["claim_id"], claim["type"], claim["sign"], claim["anchor_quote"], claim["intro_sentence"]) == ("S1", "edge", "+", "We find that schooling increases earnings.", INTRO)
     res = claim["results"]

@@ -10,7 +10,7 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 
 ### The economics workflow runs from the PDF
 
-- *Economics articles: tables and claims* is now `econ-chain` (version 1, `econ-chain@c6e9fd8f`): add PDFs to a
+- *Economics articles: tables and claims* is now `econ-chain` (version 1, `econ-chain@6a0b387c`): add PDFs to a
   project and Metalens reads them. Four reading steps run the Robustness-at-Scale project's own instructions,
   unchanged, with the model chosen for the run: a table inventory (one call), the regression tables table by table
   (one call per regression table), the stated claims (one call) and the claims mapped to regression results (one

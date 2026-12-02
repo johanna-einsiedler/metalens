@@ -39,14 +39,14 @@
       "id": "inventory",
       "kind": "pass",
       "label": "Table inventory",
-      "pass": "robustness.inventory@1998ac8d",
-      "help": "one call: every numbered table of the paper, main text and appendices, and whether it reports regression coefficients"
+      "pass": "robustness.inventory@56e09442",
+      "help": "one call: every numbered table of the paper, main text and appendices, and whether it reports regression coefficients; also the title, authors, year, journal and DOI the paper prints"
     },
     {
       "id": "extract_tables",
       "kind": "pass",
       "label": "Regression tables, table by table",
-      "pass": "robustness.extract_tables@a59c11b5",
+      "pass": "robustness.extract_tables@578114e5",
       "reads": [
         "inventory"
       ],
@@ -56,14 +56,14 @@
       "id": "stated_claims",
       "kind": "pass",
       "label": "Stated claims",
-      "pass": "robustness.stated_claims@eacc1500",
+      "pass": "robustness.stated_claims@82222fc8",
       "help": "one call: the findings the abstract states (the introduction when the paper prints no abstract), each as an atomic, directional claim with its quotations; every quotation is checked against the paper's text"
     },
     {
       "id": "claim_map",
       "kind": "pass",
       "label": "Claims to regression results",
-      "pass": "robustness.claim_map@0697e4e1",
+      "pass": "robustness.claim_map@461f2c7a",
       "reads": [
         "stated_claims",
         "extract_tables"

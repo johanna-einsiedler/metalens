@@ -306,12 +306,17 @@ def _options(preset: dict | None, field: str, fallback: tuple, *, column: str | 
     return fallback
 
 
-def paper_meta(paper: dict | None) -> dict:
-    """What the run knows about the paper's identity (its staged title, DOI, journal, year)."""
-    p = paper or {}
-    out = {k: p.get(k) for k in ("title", "doi", "journal") if p.get(k)}
-    if str(p.get("year") or "").isdigit():
-        out["year"] = int(p["year"])
+def paper_meta(paper: dict | None, read: dict | None = None) -> dict:
+    """The paper's identity: what the run was told when the paper was staged (title, DOI,
+    journal, year, authors), else what the inventory pass read from the paper itself."""
+    p, r = paper or {}, read or {}
+    out = {k: p.get(k) or r.get(k) for k in ("title", "doi", "journal") if p.get(k) or r.get(k)}
+    year = p.get("year") or r.get("year")
+    if str(year or "").isdigit():
+        out["year"] = int(year)
+    authors = p.get("authors") or r.get("authors")
+    if isinstance(authors, list) and authors:
+        out["authors"] = [str(a) for a in authors]
     return out
 
 
@@ -405,7 +410,7 @@ def tables_document(extraction: dict, inventory: dict | None, pages: "X.Pages", 
     note = "; ".join(f"{t} was not extracted ({why})" for t, why in failures.items()) or None
     if not regs and not note:
         note = extraction.get("inventory_note") or ("the paper reports no regression table" if rows else None)
-    pm = {**paper_meta(paper), "table_inventory": rows, "inventory_note": note}
+    pm = {**paper_meta(paper, (inventory or {}).get("paper") or extraction.get("paper")), "table_inventory": rows, "inventory_note": note}
     return {"paper_metadata": pm, "regressions": entries, "evidence": evidence}, tpages
 
 
@@ -417,7 +422,7 @@ def claims_document(stated: dict, cmap: dict | None, extraction: dict, tpages: d
     regs = {r["regression_id"]: r for r in extraction.get("regressions") or [] if isinstance(r, dict) and r.get("regression_id")}
     mpc = {c["id"]: c for c in (cmap or {}).get("claims") or [] if isinstance(c, dict) and c.get("id")}
     src = stated.get("abstract_source")
-    pm = {**paper_meta(paper), "abstract_source": "none" if src == "none" else "printed"}
+    pm = {**paper_meta(paper, extraction.get("paper")), "abstract_source": "none" if src == "none" else "printed"}
     claims, evidence = [], []
     for i, c in enumerate(stated.get("claims") or []):
         evs = c.get("evidence") or []

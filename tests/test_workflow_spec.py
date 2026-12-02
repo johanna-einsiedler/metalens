@@ -41,7 +41,7 @@ LEGACY = {
         {"id": "release", "kind": "release", "gate": ["extract"]},
     ],
 }
-BUNDLED_IDS = {"econ": "econ@4172cd45", "econ-chain": "econ-chain@c6e9fd8f", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@38ba679e",
+BUNDLED_IDS = {"econ": "econ@4172cd45", "econ-chain": "econ-chain@6a0b387c", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@38ba679e",
                "genai-work": "genai-work@861f2667", "genai-work-chain": "genai-work-chain@8bfcbee6", "masem": "masem@d13605f1"}
 
 
