@@ -44,7 +44,7 @@ def test_a_user_workflow_is_saved_listed_read_edited_shared_and_deleted() -> Non
     wid = w["id"]
     # listed for the owner beside the bundled ones; not for anyone else while private
     mine = owner.get("/api/workflows").json()["workflows"]
-    assert any(x["id"] == wid and x["personal"] and x["owned"] for x in mine) and any(x["id"] == "econ" and not x.get("personal") for x in mine)
+    assert any(x["id"] == wid and x["personal"] and x["owned"] for x in mine) and any(x["id"] == "econ-chain" and not x.get("personal") for x in mine)
     assert not any(x["id"] == wid for x in other.get("/api/workflows").json()["workflows"])
     assert other.get(f"/api/workflows/{wid}").status_code == 404 and other.get(f"/api/workflows/{wid}/card").status_code == 404
     d = owner.get(f"/api/workflows/{wid}").json()
@@ -149,7 +149,7 @@ def test_a_project_runs_a_user_workflow_like_a_bundled_one(monkeypatch, no_queue
     # another dataset of the same preset is offered the owner's workflow beside the bundled ones
     plain = owner.post("/api/datasets", json={"title": "Plain", "schema_id": PIN}).json()["id"]
     avail = owner.get(f"/api/datasets/{plain}/workflow").json()["available"]
-    assert any(a["id"] == wid for a in avail) and any(a["id"] == "econ-regressions" or a["id"] == "econ" for a in avail)
+    assert any(a["id"] == wid for a in avail) and any(a["id"] == "econ-chain" for a in avail) and not any(a["id"] == "econ" for a in avail)
     assert owner.patch(f"/api/datasets/{plain}", json={"workflow": wid}).status_code == 200
     assert owner.get(f"/api/datasets/{plain}/workflow").json()["workflow"]["id"] == wid
     conn.rollback()

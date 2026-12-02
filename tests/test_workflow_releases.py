@@ -226,7 +226,7 @@ def test_api_workflow_cards_releases_and_bundle(monkeypatch) -> None:
     r = c.patch(f"/api/datasets/{ds}", headers={"X-Session-Id": sess}, json={"workflow": WID}); assert r.status_code == 200, r.text
     lst = c.get("/api/workflows/cards").json()
     ids = {x["id"] for x in lst["cards"]}
-    assert {"econ", "masem", "masem-indirect", "genai-work-chain"} == ids and WID not in ids and "econ-claims" not in ids and "zenodo" not in lst   # taken down: not listed
+    assert {"econ-chain", "masem", "masem-indirect", "genai-work-chain"} == ids and WID not in ids and "econ-claims" not in ids and "zenodo" not in lst   # taken down: not listed
     assert "genai-work" not in {w["id"] for w in c.get("/api/workflows").json()["workflows"]}                                           # nor offered for a new project
     assert c.get("/api/workflows/genai-work/card").json()["hidden"] is True and c.get("/api/workflows/robustness/card").status_code == 404  # its card answers by id; a removed id does not
     econ = c.get(f"/api/workflows/{WID}/card").json()                                                           # its card still answers by id

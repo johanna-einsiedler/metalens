@@ -84,7 +84,7 @@ def test_the_prompt_names_the_questions_presets_checks_templates_and_the_grammar
     hac = next(p for p in cat["presets"] if p["id"] == "human-ai-collab")
     assert hac["schema_id"] == HAC_PIN and any(f.startswith("N_Exp:integer") for f in hac["entry_fields"]) and hac["children"] and hac["children"][0].startswith("conditions[")
     assert {c["id"] for c in cat["checks"]} >= {"schema", "rules", "refs"} and not any(c["id"] == "genai-work-passes" for c in cat["checks"])
-    assert cat["grammar"]["purposes"] == list(ws.PURPOSES) and any(w["id"] == "econ" for w in cat["workflows"])
+    assert cat["grammar"]["purposes"] == list(ws.PURPOSES) and any(w["id"] == "econ-chain" for w in cat["workflows"])
     prompt = workflow_propose.build_prompt([{"id": "q1", "text": "Do teams beat the human alone?"}], cat, context="economics journals")
     for needle in ("q1: Do teams beat the human alone?", "economics journals", "human-ai-collab (pin human-ai-collab@", "- rules:", "audit | routed | monitor | calibrate | adjudicate",
                    '"preset": {"use": "<preset id>"} | {"new":', "format 2", "Return EXACTLY ONE JSON object"):
