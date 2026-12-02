@@ -8,6 +8,8 @@ workflows do), before `uv build`, the image build, or the push to the mirror. It
 
   * presets tagged for other brands only (``meta.brands`` without "maseminer"; untagged presets
     are shared and stay), together with their prompt files;
+  * the Workflows-page pictures of workflows tagged for other brands only (the workflow files
+    stay: the page lists by brand);
   * tests, scripts and memos that are about a removed preset (they name it);
   * the hosted service's deployment, release and mirror workflows and ``fly.toml``;
 
@@ -59,6 +61,10 @@ def plan() -> list[Path]:
     for pid in removed:
         gone += sorted(pdir.glob(f"{pid}.json")) + sorted(pdir.glob(f"{pid}.*.md")) + sorted(pdir.glob(f"{pid}.md"))
         gone += sorted((ROOT / "paperlens" / "static" / "tiles" / "presets").glob(f"{pid}.png"))   # its inventory picture
+    for f in sorted((ROOT / "paperlens" / "workflows").glob("*.json")):          # the picture of a workflow this brand's page never lists
+        brands = list(((json.loads(f.read_text()).get("meta") or {}).get("brands")) or [])
+        if brands and BRAND not in brands:
+            gone += sorted((ROOT / "paperlens" / "static" / "tiles" / "workflows").glob(f"{f.stem}.png"))
     for folder, pattern in (("tests", "*.py"), ("scripts", "*.py"), ("docs", "*.md")):
         for f in sorted((ROOT / folder).glob(pattern)):
             if f.name == "masem_only.py":

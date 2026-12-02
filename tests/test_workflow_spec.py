@@ -283,6 +283,21 @@ def test_the_workflows_page_lists_four_and_a_workflow_off_it_keeps_its_card() ->
     assert ind["meta"]["brands"] == direct["meta"]["brands"] and ind["meta"]["title"] == "MASEMiner indirect information"
 
 
+def test_every_listed_workflow_ships_its_picture() -> None:
+    """A listed workflow's picture is static/tiles/workflows/<id>.png (scripts/workflow_tiles.py
+    draws them); the inventory carries its URL, and a workflow without one gets None (the page
+    draws a placeholder)."""
+    from pathlib import Path
+
+    from paperlens import brands, workflow_cards
+    root = Path(workflow_cards.__file__).resolve().parent
+    for wid in workflow_cards.listed(brands.METALENS):
+        url = workflow_cards.tile_url(wid)
+        assert url == f"/static/tiles/workflows/{wid}.png", wid
+        assert (root / url.lstrip("/")).stat().st_size > 10_000
+    assert workflow_cards.tile_url("econ-claims") is None and workflow_cards.tile_url("../presets/masem-direct") is None
+
+
 def test_a_card_file_outside_the_directory_is_refused(tmp_path) -> None:
     (tmp_path / "w.json").write_text('{"format": 1, "id": "w", "meta": {"title": "W"}, "card": {"file": "../secret.md"}, "steps": []}', encoding="utf-8")
     with pytest.raises(ws.WorkflowError) as info:
