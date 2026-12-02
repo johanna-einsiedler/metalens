@@ -85,7 +85,7 @@ def cell_snippet(raw, pages: Pages, page: int | None) -> str:
 def _caption_pages(pages: Pages, table_number: str) -> list[int]:
     """The pages where the table's number opens a line, as a caption does ('TABLE 3—…',
     'Table 3:', 'Table 3.' or the number alone) — not where the text merely mentions it."""
-    num = re.sub(r"\s+", r"\\s+", re.escape(norm(str(table_number or "")).strip()))
+    num = r"\s+".join(re.escape(w) for w in norm(str(table_number or "")).split())
     if not num:
         return []
     pat = re.compile(rf"(?m)^\s*(?i:{num})(?:\s*[-:.]|\s*$|\s*\(|\s+[A-Z])")   # 'Table 3' never matches 'Table 30' or 'Table 3A'; a mention ('Table 3 shows') is not a caption
