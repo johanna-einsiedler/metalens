@@ -44,6 +44,8 @@ _TILES = os.path.join(os.path.dirname(__file__), "static", "tiles", "workflows")
 def tile_url(workflow_id: str) -> str | None:
     """The workflow's picture on the Workflows page (``static/tiles/workflows/<id>.png``) when one
     ships, else None (the page draws a placeholder). ``scripts/workflow_tiles.py`` draws them."""
+    if os.path.basename(workflow_id) != workflow_id:                 # an id, never a path
+        return None
     return f"/static/tiles/workflows/{workflow_id}.png" if os.path.isfile(os.path.join(_TILES, f"{workflow_id}.png")) else None
 
 
@@ -97,7 +99,8 @@ def _steps(conn: psycopg.Connection, spec: dict) -> list[dict]:
     from . import presets
     out = []
     for st in spec.get("steps") or []:
-        item = {k: st.get(k) for k in ("id", "kind", "label", "help", "preset", "source", "k", "check", "over", "on_fail", "severity", "params", "gate", "column", "unit", "group", "keyed_by", "dataset", "reads", "edits")}   # reads, edits: the diagram's arrows
+        item = {k: st.get(k) for k in ("id", "kind", "label", "help", "preset", "source", "k", "check", "over", "on_fail", "severity", "params", "gate", "column", "unit", "group", "keyed_by", "dataset", "reads", "edits",
+                                         "fn", "writes", "pass", "match")}   # reads, edits: the diagram's arrows; fn, writes, pass, match: what the step list names
         item = {k: v for k, v in item.items() if v is not None}
         if st.get("kind") == "review" or (st.get("kind") in ws.REVIEWED_KINDS and ws.review_of(st).get("mode", "none") != "none"):
             item["review"] = ws.review_of(st)

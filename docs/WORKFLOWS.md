@@ -800,6 +800,13 @@ still makes one by id. Four are listed: `genai-work-chain`, `masem`, `masem-indi
 Taken down: `genai-work` (the chain replaced it) and the single-dataset economics ones
 (`econ-regressions`, `econ-claims`). `tests/test_workflow_spec.py` holds the list.
 
+A tile on `/workflows` shows the workflow's picture, its name and one sentence (`meta.tagline`);
+the steps and the review policy are on its own page. The picture is
+`static/tiles/workflows/<id>.png`, drawn by `scripts/workflow_tiles.py` in the look of the preset
+pictures (a workflow without one gets a placeholder). On the workflow's page the name of a step
+that runs a preset, and its box in the diagram, open that preset's page. Every kind of step has
+one small icon (`static/step_icons.js`), used by the diagram, the step lists and the task tiles.
+
 The economics files — `econ*.json` with their cards, and the presets `econ-regression-tables`,
 `register-claims` and `register-tables` — are rendered from the Robustness-at-Scale project's
 repository (its `metalens/` folder, `sync/render.py`), byte for byte: a change is made there. They

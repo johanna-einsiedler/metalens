@@ -8,6 +8,30 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The Workflows page shows pictures and one sentence; step icons; the economics workflow reads the paper only
+
+- A tile on the Workflows page has a picture, like a preset's: on the left what the workflow makes of a paper,
+  on the right its steps as a small flow and two lines of what comes out (`static/tiles/workflows/<id>.png`, drawn
+  by `scripts/workflow_tiles.py`; `tile_url` in the inventory). The chain of step names and the review line are gone
+  from the tiles: a tile says the workflow's name and one sentence, whole. The steps are on the workflow's page.
+- Every kind of step has a small line icon in the palette's teal (`static/step_icons.js`) — extract, pass, compute,
+  check, cross-check, derive, vocabulary, pages, loop, review, release — in the diagram's boxes, the step list of a
+  workflow's page, the Workflow panel of a dataset and the review-task tiles. They replace the characters and emoji
+  used before (the review eye among them).
+- On a workflow's page, the name of a step that runs a preset opens that preset's page, and so does its box in
+  the diagram. The step list now names a compute's registered code and the fields it writes (both were blank).
+- *Economics articles: tables and claims* (`econ`, version 4, `econ@4172cd45`) is described as what it does to a
+  paper: it extracts every regression table with its contents and every claim of the abstract (the introduction
+  when there is no abstract), and maps each claim to the sentences of the introduction that relate to it and to
+  the regression results that support it. Nothing of the project's re-estimation is in it any more: the routed
+  sign-flip review is gone, and the tables contract (`econ-regression-tables` version 3, `@7a189540`) no longer
+  carries `reproduction`, `cells_graded`, `cells_matched`, `sign_flips`, `sample_mismatch`, `failure_reason` or the
+  paper's totals. The headline fields, written by the workflow from the claims, stay. The pipeline's export writes
+  the transcription only. A dataset made under the contract of 1 December (`@f4c44d40`) keeps its frozen copy.
+- The two extract steps are still filled by uploads from the project's pipeline: the presets have no prompt of
+  their own yet, so the workflow cannot be run from a PDF alone inside Metalens.
+- `scripts/masem_only.py` drops the pictures of the workflows the MASEMiner pages never list.
+
 ### The economics workflow and its tables preset take the robustness versions; the re-estimation leaves Metalens
 
 - One family of ids for the economics papers. The workflow `econ` (*Economics articles: tables and claims*,
