@@ -599,7 +599,11 @@ instead of failing it; planned at ten calls a paper, what is not used is given b
 checks annotate every quotation against the page texts) and `robustness.claim_map` (one call:
 the regression columns that test each claim; skipped when there is no claim or no regression).
 Each request gives the paper's text first, so the calls on one paper share their beginning, then
-the stage's prompt, then the JSON schema of the answer. Two computes make the documents of the
+the stage's prompt, then the JSON schema of the answer — in the text: the call asks for JSON
+(`schema=None`) and the pass accepts an answer only when it holds its list, because a provider
+enforcing these schemas left the optional lists out or looped to the output cap. A cut table answer
+is asked for once more, not twice. The inventory call also returns `paper` (title, authors, year,
+journal, DOI as printed), which the documents take when the run was told nothing about the paper. Two computes make the documents of the
 project's two datasets — `robustness.assemble_tables` (role `tables`, under
 `econ-regression-tables`) and `robustness.assemble_claims` (role `claims`, under
 `register-claims`) — and the rest is the upload route's: the headline compute, the checks, the

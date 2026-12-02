@@ -20,9 +20,14 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - A reading step may show the model pages of the PDF as images beside the text: `ctx.call(…, pages=[…])`
   (`providers.generate_json(images=…)`, `pdf_utils.pdf_pages_to_images`). The per-table call shows the page of the
   table's caption and the next one, so the table is transcribed as printed, not from the text layer's reading order.
-- A table that cannot be read (an answer cut by the output cap, three empty answers) costs that table, not the
-  paper: it is named in the paper's inventory note. With no regression extracted, no claim is mapped and no call is
-  made for it.
+- The answers are asked for as JSON with their schema in the instructions, not enforced by the provider: enforced,
+  the schema made the first model tried leave the regressions out or repeat a string up to the output cap. An
+  answer counts only when it holds its list (the tables, the regressions, the claims).
+- A table that cannot be read costs that table, not the paper: an answer without its list is asked for again (three
+  attempts), an answer cut by the output cap once more only, and a table that still fails is named in the paper's
+  inventory note. With no regression extracted, no claim is mapped and no call is made for it.
+- The inventory call also reads the title, authors, year, journal and DOI the paper prints, so the documents of a
+  paper that arrives as a bare PDF carry its name (what the run was told about a paper still wins).
 - The claim steps keep the project's checks: every quotation is looked for in the paper's text and its page
   recorded, an anchor must be a sentence of the abstract, a match must name a coefficient row, two main estimates
   of one estimand are a problem. They are in the answers (`checks`), as in the project's own files.
