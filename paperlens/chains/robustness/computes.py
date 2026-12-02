@@ -272,8 +272,281 @@ def headlines(ctx) -> dict:
     return out
 
 
+# ── the documents, from the passes' answers ─────────────────────────────────────────────────
+# What sync/export.py's conversion does for the files of a run, here for the answers of the
+# passes of one paper: the tables document in the shape of ``econ-regression-tables`` (the
+# transcription as the preset declares it, with the paper's table inventory) and the claims
+# document in the shape of ``register-claims``, byte for byte what the export writes for the
+# same stated-claims and claim-map files, so the headline rule reads both alike.
+
+MODEL_TYPES = ("OLS", "2SLS", "first_stage", "reduced_form", "diff_in_diff", "event_study", "RD", "probit_logit", "poisson", "quantile", "other", "unknown")
+MODEL_MAP = {"IV": "2SLS", "logit": "probit_logit", "probit": "probit_logit", "DiD": "diff_in_diff"}
+SE_TYPES = ("conventional", "robust", "clustered", "bootstrap", "unknown")
+WEIGHT_TYPES = ("none", "aweight", "pweight", "fweight", "unknown")
+ROW_TYPES = ("coefficient", "se", "t_stat", "p_value", "ci", "statistic_r2", "statistic_n_obs", "statistic_f", "statistic_other", "string", "panel_header")
+CELL_COLS = ("row_index", "col_index", "row_label", "column_label", "row_type", "raw_text", "numeric_value", "refers_to",
+             "significance_stars", "significance_level", "is_string", "statistic_detail")
+SPEC_FIELDS = ("model_type", "fixed_effects", "controls", "weights_type", "weights_variable", "cluster_level", "se_type", "sample_restrictions",
+               "unit_of_observation", "time_period", "outcome_construction", "data_construction_steps", "reproduction_notes")
+TABLE_FIELDS = ("regression_id", "table_number", "table_title", "panel", "column", "column_label", "page", "outcome_variable", "target_regressors",
+                "iv_endogenous", "iv_instruments", "notes", "cells") + SPEC_FIELDS
+INTRO_ROLE_ORDER = {"gives_direction": 0, "gives_magnitude": 1, "names_variables": 2, "scope": 3}
+
+
+def _options(preset: dict | None, field: str, fallback: tuple, *, column: str | None = None) -> tuple:
+    """The options the pinned preset declares for an entry field (or a column of an entry table)."""
+    for f in ((preset or {}).get("entries") or {}).get("fields") or []:
+        if f.get("name") != field:
+            continue
+        if column is None:
+            return tuple(f.get("options") or fallback)
+        for c in f.get("columns") or []:
+            if c.get("name") == column:
+                return tuple(c.get("options") or fallback)
+    return fallback
+
+
+def paper_meta(paper: dict | None) -> dict:
+    """What the run knows about the paper's identity (its staged title, DOI, journal, year)."""
+    p = paper or {}
+    out = {k: p.get(k) for k in ("title", "doi", "journal") if p.get(k)}
+    if str(p.get("year") or "").isdigit():
+        out["year"] = int(p["year"])
+    return out
+
+
+def evidence_fields(field, k: int) -> list[str]:
+    """Where a regression's evidence item points: its ``field`` (a name, ``spec.<name>``, several
+    separated by commas) as paths into entry ``k`` of the tables document."""
+    out = set()
+    for part in re.split(r"[,;]\s*", str(field or "")):
+        part = part.strip()
+        if not part:
+            continue
+        name = part[5:] if part.startswith("spec.") else part
+        if name == "iv" or name.startswith("iv."):
+            out.add(f"regressions[{k}].iv_endogenous")
+        elif name in ("significance_level", "cells", "statistic_detail", "raw_text", "numeric_value", "row_type", "refers_to"):
+            out.add(f"regressions[{k}].cells")
+        elif name in TABLE_FIELDS:
+            out.add(f"regressions[{k}].{name}")
+        else:
+            out.add(f"regressions[{k}]")
+    return sorted(out) or [f"regressions[{k}]"]
+
+
+def tables_document(extraction: dict, inventory: dict | None, pages: "X.Pages", *, paper: dict | None = None, preset: dict | None = None) -> tuple[dict, dict]:
+    """(the tables document, {regression id: the PDF page of its table}) from the answer of
+    ``extract_tables`` (``regressions``, ``tables_failed``, ``failures``) and the inventory."""
+    from . import text as X
+    regs = [r for r in extraction.get("regressions") or [] if isinstance(r, dict)]
+    inv = [t for t in (inventory or {}).get("tables") or [] if isinstance(t, dict) and t.get("table_number")]
+    at = X.locate_tables(pages, inv + regs)
+    model_types, se_types = _options(preset, "model_type", MODEL_TYPES), _options(preset, "se_type", SE_TYPES)
+    weight_types, row_types = _options(preset, "weights_type", WEIGHT_TYPES), _options(preset, "cells", ROW_TYPES, column="row_type")
+    entries, evidence, tpages = [], [], {}
+    for r in regs:
+        k = len(entries); sp = r.get("spec") or {}; notes = [r.get("notes") or ""]
+        mt = MODEL_MAP.get(sp.get("model_type"), sp.get("model_type")) or "unknown"
+        if mt not in model_types:
+            notes.append(f"model_type as extracted: {sp.get('model_type')}"); mt = "other"
+        se = sp.get("se_type") or "unknown"
+        if se not in se_types:
+            notes.append(f"se_type as extracted: {sp.get('se_type')}"); se = "unknown"
+        wt = sp.get("weights_type") or "unknown"
+        if wt not in weight_types:
+            notes.append(f"weights_type as extracted: {sp.get('weights_type')}"); wt = "unknown"
+        cells = []
+        for x in r.get("cells") or []:
+            if not isinstance(x, dict):
+                continue
+            c = {col: x.get(col) for col in CELL_COLS}
+            c["column_label"] = c["column_label"] or r.get("column")
+            c["row_label"] = c["row_label"] if c["row_label"] is not None else ""
+            if c["row_type"] not in row_types:
+                c["row_type"] = "string" if x.get("numeric_value") is None else "statistic_other"
+            cells.append(c)
+        iv = sp.get("iv") if isinstance(sp.get("iv"), dict) else {}
+        entries.append({
+            "regression_id": r.get("regression_id"), "table_number": r.get("table_number"), "table_title": r.get("table_title"), "panel": r.get("panel"),
+            "column": r.get("column"), "column_label": next((x.get("column_label") for x in cells if x.get("column_label") and x.get("column_label") != r.get("column")), None),
+            "page": str(r["page"]) if r.get("page") is not None else None, "outcome_variable": r.get("outcome_variable") or "",
+            "target_regressors": [{"name": t.get("name"), "row_index": t.get("row_index"), "why": t.get("why")}
+                                  for t in r.get("target_regressors") or [] if isinstance(t, dict) and t.get("name")],
+            "model_type": mt, "fixed_effects": sp.get("fixed_effects") or [], "controls": sp.get("controls") or [],
+            "iv_endogenous": iv.get("endogenous"), "iv_instruments": iv.get("instruments") or [],
+            "weights_type": wt, "weights_variable": sp.get("weights_variable"), "cluster_level": sp.get("cluster_level"), "se_type": se,
+            "sample_restrictions": sp.get("sample_restrictions"), "unit_of_observation": sp.get("unit_of_observation"), "time_period": sp.get("time_period"),
+            "outcome_construction": sp.get("outcome_construction"), "data_construction_steps": sp.get("data_construction_steps") or [],
+            "reproduction_notes": sp.get("reproduction_notes"), "notes": "\n".join(x for x in notes if x) or None, "cells": cells})
+        # the table's PDF page, and its caption there as the quotation behind the column
+        page = at.get(str(r.get("table_number") or "").strip())
+        tpages[r.get("regression_id")] = page
+        snippet = next((cand for cand in (r.get("table_title"), r.get("table_number")) if cand and pages.found(cand, page)), None) or (r.get("table_number") if page else None)
+        if snippet:
+            evidence.append({"snippet": snippet, "page": page, "source": r.get("table_number"), "field": [f"regressions[{k}]", f"regressions[{k}].cells"]})
+        for ev in r.get("evidence") or []:
+            if not isinstance(ev, dict) or not ev.get("snippet"):
+                continue
+            evidence.append({"snippet": ev["snippet"], "page": pages.find(ev["snippet"], page), "source": ev.get("source"), "field": evidence_fields(ev.get("field"), k)})
+    # the inventory: the pass's list; without one (a supplied extraction), the tables the regressions name
+    if inv:
+        rows = [{"table_number": t.get("table_number"), "table_title": t.get("table_title"), "page": str(t["page"]) if t.get("page") is not None else None,
+                 "is_regression_table": bool(t.get("is_regression_table")), "n_columns_estimated": t.get("n_columns_estimated")} for t in inv]
+    else:
+        seen: dict[str, dict] = {}
+        for r in regs:
+            row = seen.setdefault(str(r.get("table_number")), {"table_number": r.get("table_number"), "table_title": r.get("table_title"),
+                                                               "page": str(r["page"]) if r.get("page") is not None else None,
+                                                               "is_regression_table": True, "n_columns_estimated": 0})
+            row["n_columns_estimated"] += 1
+        rows = list(seen.values())
+    failures = extraction.get("failures") or {t: "not extracted" for t in extraction.get("tables_failed") or []}
+    note = "; ".join(f"{t} was not extracted ({why})" for t, why in failures.items()) or None
+    if not regs and not note:
+        note = extraction.get("inventory_note") or ("the paper reports no regression table" if rows else None)
+    pm = {**paper_meta(paper), "table_inventory": rows, "inventory_note": note}
+    return {"paper_metadata": pm, "regressions": entries, "evidence": evidence}, tpages
+
+
+def claims_document(stated: dict, cmap: dict | None, extraction: dict, tpages: dict, pages: "X.Pages", *, paper: dict | None = None, excl: set | None = None) -> dict:
+    """The claims document from the stated-claims file, the claim map and the extraction: one
+    entry per claim with its quotations, the regression results that carry it as children."""
+    from . import text as X
+    excl = excl or set()
+    regs = {r["regression_id"]: r for r in extraction.get("regressions") or [] if isinstance(r, dict) and r.get("regression_id")}
+    mpc = {c["id"]: c for c in (cmap or {}).get("claims") or [] if isinstance(c, dict) and c.get("id")}
+    src = stated.get("abstract_source")
+    pm = {**paper_meta(paper), "abstract_source": "none" if src == "none" else "printed"}
+    claims, evidence = [], []
+    for i, c in enumerate(stated.get("claims") or []):
+        evs = c.get("evidence") or []
+        anchor_ev = next((e for e in evs if e.get("role") == "anchor"), None)
+        anchor = (c.get("anchor") or {}).get("quote") or (anchor_ev or {}).get("quote") or (evs[0]["quote"] if evs else c.get("statement"))
+        intro = sorted((e for e in evs if e.get("section") == "introduction" and e.get("role") != "anchor"), key=lambda e: INTRO_ROLE_ORDER.get(e.get("role"), 9))
+        m = mpc.get(c["id"]) or {}
+        intro_map = [e for e in m.get("introduction_evidence") or [] if e.get("quote")]
+        chosen = intro[0] if intro else (intro_map[0] if intro_map else None)
+        sc = c.get("scope") or {}
+        notes = [c.get("support_note") or ""] + [f"flag: {f}" for f in c.get("flags") or []]
+        if m.get("unmatched_reason"):
+            notes.append(f"no result linked: {m['unmatched_reason']}")
+        entry = {"claim_id": c["id"], "anchor_id": None, "type": c.get("type"), "statement": c.get("statement") or "", "cause": c.get("cause"), "effect": c.get("effect"),
+                 "cause_construct": None, "effect_construct": None, "construct_basis": None, "construct_note": None, "sign": c.get("sign"),
+                 "anchor_quote": anchor, "intro_sentence": chosen.get("quote") if chosen else None, "support": c.get("support") or "weak",
+                 "refined_by_introduction": c.get("refined_by_introduction"), "scope_setting": sc.get("setting"), "scope_period": sc.get("period"),
+                 "scope_population": sc.get("population"), "scope_identification": sc.get("identification"), "design": [], "identifying_variation": None,
+                 "instrument": None, "magnitude_stated": c.get("magnitude_stated"), "qualifies": c.get("qualifies") or [], "moderator": c.get("moderator"),
+                 "relation": c.get("relation"), "notes": "\n".join(x for x in notes if x) or None, "results": []}
+        claims.append(entry)
+        p = f"claims[{i}]"
+        items: dict[str, dict] = {}                       # one evidence item per distinct quote; its fields accumulate
+
+        def cite(quote, page, source, *fields):
+            it = items.setdefault(X.norm(quote), {"snippet": quote, "page": page, "source": source, "field": []})
+            it["page"] = it["page"] or page
+            for f in fields:
+                if f not in it["field"]:
+                    it["field"].append(f)
+
+        cite(anchor, (anchor_ev or {}).get("pdf_page"), (anchor_ev or {}).get("section") or "abstract",
+             p, f"{p}.anchor_quote", *([f"{p}.sign"] if c.get("sign") else []))
+        if chosen:
+            cite(chosen["quote"], chosen.get("pdf_page"), chosen.get("section") or "introduction", f"{p}.intro_sentence")
+        for e in intro + intro_map:
+            cite(e["quote"], e.get("pdf_page"), e.get("section") or "introduction", p)
+        mag = c.get("magnitude_stated")
+        if mag:                                           # the preset wants a quote behind every stated magnitude
+            nums = re.findall(r"\d+(?:[.,]\d+)?", mag)
+            mag_ev = next((e for e in evs if e.get("role") == "gives_magnitude"), None)
+            ptr = next((x for x in m.get("matches") or [] if x.get("pointed_to") == "number" and x.get("pointer_quote")), None)
+            if mag_ev:
+                cite(mag_ev["quote"], mag_ev.get("pdf_page"), mag_ev.get("section") or "introduction", f"{p}.magnitude_stated")
+            elif nums and any(x in anchor for x in nums):
+                cite(anchor, None, None, f"{p}.magnitude_stated")
+            elif ptr:
+                cite(ptr["pointer_quote"], ptr.get("pointer_pdf_page"), "text pointer", f"{p}.magnitude_stated")
+        evidence.extend(items.values())
+        j = 0
+        for mt in m.get("matches") or []:
+            if mt.get("regression_id") in excl or mt.get("regression_id") not in regs:
+                continue
+            r = regs[mt["regression_id"]]
+            cell = next((x for x in r.get("cells") or [] if x.get("row_index") == mt.get("target_row")), None)
+            se = next((x for x in r.get("cells") or [] if x.get("row_type") == "se" and x.get("refers_to") == mt.get("target_row")), None)
+            pe = (cell or {}).get("numeric_value")
+            why = mt.get("why") or ""
+            if mt.get("pointed_to") in ("number", "reference") and mt.get("pointer_quote"):
+                why = (why + f" The text points to this estimate by {mt['pointed_to']}: \"{mt['pointer_quote']}\"").strip()
+            if mt.get("preferred_wording"):
+                why = (why + " The body calls this specification preferred / baseline / main.").strip()
+            res = {"result_id": f"R{j + 1}", "estimand": mt.get("estimand"), "role": mt.get("role") or "supporting", "exhibit": "table",
+                   "source_table": r.get("table_number") or "", "panel": r.get("panel"), "column": r.get("column"), "row_label": (cell or {}).get("row_label"),
+                   "subgroup": mt.get("subgroup"), "horizon": mt.get("horizon"), "horizon_lo": None, "horizon_hi": None, "horizon_kind": None,
+                   "outcome_variable": r.get("outcome_variable"),
+                   "regressor": (cell or {}).get("row_label") or next((t.get("name") for t in r.get("target_regressors") or []), None),
+                   "theory_parameter": None, "value_from": "printed" if pe is not None else "absent",
+                   "carries_stated_number": True if mt.get("pointed_to") == "number" else None, "point_estimate": pe,
+                   "estimate_se": (se or {}).get("numeric_value"), "derivation": mt.get("derivation"), "equation_tex": None, "equation_formula": None,
+                   "treatment_relation": mt.get("treatment_relation"), "outcome_relation": mt.get("outcome_relation"), "sign_consistent": mt.get("sign_consistent"),
+                   "why": why or None}
+            entry["results"].append(res)
+            q = f"{p}.results[{j}]"
+            if (cell or {}).get("raw_text"):
+                tp = tpages.get(mt["regression_id"])
+                evidence.append({"snippet": X.cell_snippet(cell["raw_text"], pages, tp), "page": tp, "source": f"{r.get('table_number')}, column {r.get('column')}",
+                                 "field": [q, f"{q}.point_estimate"]})
+            if mt.get("pointed_to") in ("number", "reference") and mt.get("pointer_quote"):
+                evidence.append({"snippet": mt["pointer_quote"], "page": mt.get("pointer_pdf_page"), "source": "text pointer", "field": q})
+            j += 1
+    return {"paper_metadata": pm, "claims": claims, "evidence": evidence}
+
+
+def locate_evidence(result: dict, pages: "X.Pages") -> tuple[int, int, int]:
+    """Confirm every snippet on its page; move it to the page where it is found; count (total,
+    on page, moved)."""
+    total = on = moved = 0
+    for ev in result["evidence"]:
+        total += 1
+        if pages.found(ev["snippet"], ev.get("page")):
+            on += 1
+            continue
+        p = pages.find(ev["snippet"], ev.get("page"))
+        if p:
+            ev["page"], moved = p, moved + 1
+    return total, on, moved
+
+
+def assemble_tables(ctx) -> dict:
+    """The tables document of a paper from its inventory and its per-table extraction."""
+    from . import text as X
+    pages = X.Pages(ctx.pages)
+    doc, _tpages = tables_document(ctx.read("extract_tables"), ctx.read("inventory"), pages, paper=ctx.paper, preset=ctx.preset)
+    total, on, moved = locate_evidence(doc, pages)
+    ctx.log(f"tables: {len(doc['regressions'])} regression columns, {sum(len(e['cells']) for e in doc['regressions'])} cells; "
+            f"{on + moved} of {total} quotations found on a page")
+    return doc
+
+
+def assemble_claims(ctx) -> dict:
+    """The claims document of a paper from its stated claims, its claim map and its extraction."""
+    from . import text as X
+    pages = X.Pages(ctx.pages)
+    extraction = ctx.read("extract_tables")
+    at = X.locate_tables(pages, [r for r in extraction.get("regressions") or [] if isinstance(r, dict)])
+    tpages = {r.get("regression_id"): at.get(str(r.get("table_number") or "").strip()) for r in extraction.get("regressions") or [] if isinstance(r, dict)}
+    doc = claims_document(ctx.read("stated_claims"), ctx.read("claim_map"), extraction, tpages, pages, paper=ctx.paper)
+    total, on, moved = locate_evidence(doc, pages)
+    ctx.log(f"claims: {len(doc['claims'])} claims with {sum(len(c['results']) for c in doc['claims'])} results; {on + moved} of {total} quotations found on a page")
+    return doc
+
+
 def registrations() -> dict[str, dict]:
     return {
         "headlines": {"kind": "compute", "label": "Headline regressions by the claim chain", "produces": "fields",
                       "reads": ["claims"], "fn": headlines},
+        "assemble_tables": {"kind": "compute", "label": "The tables document from the inventory and the per-table extraction", "produces": "document",
+                            "reads": ["inventory", "extract_tables"], "fn": assemble_tables},
+        "assemble_claims": {"kind": "compute", "label": "The claims document from the stated claims and the claim map", "produces": "document",
+                            "reads": ["stated_claims", "claim_map", "extract_tables"], "fn": assemble_claims},
     }

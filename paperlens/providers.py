@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import re
 import time
+from typing import Any
 
 import openai
 
@@ -167,9 +168,12 @@ def generate_json(
     temperature: float = 0,
     tries: int = 6,
     sleep=time.sleep,
+    images: list[dict] | None = None,
 ) -> tuple[str, str, dict, str | None]:
     """One JSON answer to a system prompt and a user text, shaped by a JSON schema — a chain's
-    pass. Returns ``(text, finish_reason, usage, resolved_model)`` like the extraction calls;
+    pass. ``images`` are pages of the paper shown beside the text, each ``{"label": "PDF page 12",
+    "png": <base64>}``, in the order given (a provider without vision — DeepSeek — gets the text
+    alone). Returns ``(text, finish_reason, usage, resolved_model)`` like the extraction calls;
     ``finish_reason`` is ``"length"`` when the output cap cut the answer, so the caller can ask
     again in a shorter form. Gemini takes the schema as ``response_json_schema`` with
     ``system_instruction``; OpenAI-compatible endpoints as ``response_format`` of type
@@ -182,7 +186,7 @@ def generate_json(
     for attempt in range(max(1, tries)):
         try:
             return _generate_json_once(provider, model, api_key, system=system, user=user, schema=schema,
-                                       max_tokens=max_tokens, base_url=base_url, temperature=temperature)
+                                       max_tokens=max_tokens, base_url=base_url, temperature=temperature, images=images)
         except Exception as exc:  # noqa: BLE001 - classified below
             last = exc
             if attempt + 1 < tries and is_transient(exc):
@@ -192,8 +196,19 @@ def generate_json(
     raise last  # pragma: no cover - the loop always returns or raises
 
 
+def image_blocks(user: str, images: list[dict]) -> list[dict]:
+    """A user text with page images after it, as OpenAI-format content blocks: the text, then per
+    image its label and the picture (a ``data:`` URL)."""
+    blocks: list[dict] = [{"type": "text", "text": user}]
+    for im in images:
+        blocks.append({"type": "text", "text": str(im.get("label") or "page")})
+        blocks.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{im['png']}"}})
+    return blocks
+
+
 def _generate_json_once(provider: str, model: str, api_key: str, *, system: str, user: str, schema: dict | None,
-                        max_tokens: int, base_url: str | None, temperature: float) -> tuple[str, str, dict, str | None]:
+                        max_tokens: int, base_url: str | None, temperature: float, images: list[dict] | None = None) -> tuple[str, str, dict, str | None]:
+    images = [im for im in (images or []) if im.get("png")]
     if provider == "google":
         from google.genai import types
         client = _google_client(api_key)
@@ -201,9 +216,16 @@ def _generate_json_once(provider: str, model: str, api_key: str, *, system: str,
                      "response_mime_type": "application/json"}
         if schema:
             cfg["response_json_schema"] = schema
-        response = client.models.generate_content(model=model, contents=user, config=types.GenerateContentConfig(**cfg))
+        contents: Any = user
+        if images:
+            contents = [types.Part.from_text(text=user)]
+            for im in images:
+                contents.append(types.Part.from_text(text=str(im.get("label") or "page")))
+                contents.append(types.Part.from_bytes(data=base64.b64decode(im["png"]), mime_type="image/png"))
+        response = client.models.generate_content(model=model, contents=contents, config=types.GenerateContentConfig(**cfg))
         return (response.text or "").strip(), _finish_name(response), _gemini_usage(response), _resolved_model(response, "google")
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    shown = image_blocks(user, images) if images and provider != "deepseek" else user     # DeepSeek's chat models read text only
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": shown}]
     if provider == "anthropic":
         client = openai.OpenAI(api_key=api_key, base_url=_ANTHROPIC_BASE_URL)
         response = client.chat.completions.create(model=model, messages=messages, temperature=temperature,

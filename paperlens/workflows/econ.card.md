@@ -1,10 +1,10 @@
 ## Introduction
 
-This workflow extracts (1) all regression tables and their contents from a paper and (2) all claims made in the abstract (or, if the article has no abstract, the introduction). Subsequently, each claim is mapped first to sentences in the introduction that relate to it and then to regression results that support it.
+This is the upload route of *Economics articles: tables and claims*: the regression tables and the claims of each paper are transcribed outside Metalens and uploaded into a run with the PDF. The workflow that reads the papers itself, from the PDF alone, is [econ-chain](/workflow?id=econ-chain); everything after the two extractions is the same in both.
 
 The two sides are kept as two linked datasets over the same papers: every new paper enters both, the claims are checked against that paper's own tables, a deterministic step writes on each regression column whether it carries a headline result, and a reviewer looks at both sides of a paper together before anything is released.
 
-Both extractions are run by the project's pipeline outside Metalens today; their results are uploaded into a run together with the article PDFs.
+Both extractions are run by the project's pipeline; their results are uploaded into a run together with the article PDFs.
 
 ## Steps
 

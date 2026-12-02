@@ -433,6 +433,23 @@ def pdf_to_images(pdf_bytes: bytes, dpi: int = EXTRACTION_DPI, fmt: str = "png")
     return images
 
 
+def pdf_pages_to_images(pdf_bytes: bytes, pages: list[int], dpi: int = EXTRACTION_DPI) -> dict[int, str]:
+    """The given pages (1-indexed) as base64 PNGs, by page number — the pages a chain's pass
+    shows the model beside the text. A page the PDF does not have is left out."""
+    import fitz  # PyMuPDF
+
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        mat = fitz.Matrix(dpi / 72, dpi / 72)
+        out: dict[int, str] = {}
+        for p in dict.fromkeys(int(p) for p in pages):
+            if 1 <= p <= len(doc):
+                out[p] = base64.b64encode(doc[p - 1].get_pixmap(matrix=mat).tobytes("png")).decode()
+        return out
+    finally:
+        doc.close()
+
+
 # ── Text extraction (DeepSeek / text-only path) ───────────────────────────────
 
 def pdf_to_markdown(pdf_bytes: bytes, max_pages: int = MAX_PAGES) -> tuple[str, int]:

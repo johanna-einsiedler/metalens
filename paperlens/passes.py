@@ -21,6 +21,7 @@ from psycopg.types.json import Json
 from . import chains, records, storage
 
 DEFAULT_MARKER = "=== PAGE {i} ==="
+MAX_CALL_IMAGES = 6     # pages one call may show as images beside the text
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.S)
 
 
@@ -55,8 +56,9 @@ def parse_json(text: str) -> Any:
 @dataclass
 class PassContext:
     """What a pass sees: the paper's pages, its identity, the earlier passes' outputs it declared
-    (``read``), its parameters, and ``call`` to the model. ``generate`` (tests) replaces the
-    provider: ``generate(system, user, schema, max_tokens) -> dict | str``."""
+    (``read``), its parameters, and ``call`` to the model — with ``pages=[…]`` the call shows
+    those pages of the PDF as images beside the text. ``generate`` (tests) replaces the provider:
+    ``generate(system, user, schema, max_tokens) -> dict | str``."""
     entry: dict
     run_id: str
     step_id: str
@@ -75,6 +77,7 @@ class PassContext:
     usage: dict = field(default_factory=lambda: {"prompt": 0, "completion": 0, "total": 0})
     log_lines: list[str] = field(default_factory=list)
     raw: list[str] = field(default_factory=list)
+    _images: dict = field(default_factory=dict)
 
     @property
     def title(self) -> str | None:
@@ -102,19 +105,39 @@ class PassContext:
     def log(self, line: str) -> None:
         self.log_lines.append(str(line)[:500])
 
-    def call(self, system: str, user: str, schema: dict | None, *, max_tokens: int | None = None) -> dict:
-        """One JSON answer. Raises ``Truncated`` when the output cap cut it."""
+    def page_images(self, pages: list[int]) -> list[dict]:
+        """The given PDF pages (1-indexed, at most ``MAX_CALL_IMAGES``) as ``[{"label": "PDF page
+        n", "png": <base64>}]``, rendered from the PDF the run keeps, once per page. Empty when
+        the run no longer has the PDF (the call then goes out with the text alone, and says so)."""
+        from . import pdf_utils
+        want = [p for p in dict.fromkeys(int(p) for p in pages or []) if 1 <= p <= max(1, len(self.pages))][:MAX_CALL_IMAGES]
+        missing = [p for p in want if p not in self._images]
+        if missing:
+            store = self.store or storage.get_store()
+            key = storage.run_pdf_key(self.run_id, self.pdf_sha256)
+            if not store.exists(key):
+                self.log(f"no PDF kept for this paper: pages {missing} not shown as images")
+                return [{"label": f"PDF page {p}", "png": self._images[p]} for p in want if p in self._images]
+            self._images.update(pdf_utils.pdf_pages_to_images(store.get(key), missing))
+        return [{"label": f"PDF page {p}", "png": self._images[p]} for p in want if p in self._images]
+
+    def call(self, system: str, user: str, schema: dict | None, *, max_tokens: int | None = None, pages: list[int] | None = None) -> dict:
+        """One JSON answer. ``pages`` (1-indexed PDF pages) are shown to the model as images
+        after the text — a table as printed, where its layout matters. Raises ``Truncated`` when
+        the output cap cut the answer."""
         from . import providers
         cap = int(max_tokens or self.max_tokens)
+        images = self.page_images(pages) if pages else []
         if self.generate is not None:
             res = self.generate(system, user, schema, cap)
             text, finish, usage, served = (res if isinstance(res, tuple) else (res if isinstance(res, str) else json.dumps(res), "stop", {}, "fake"))
         else:
             text, finish, usage, served = providers.generate_json(self.model, self.api_key, system=system, user=user, schema=schema,
-                                                                 max_tokens=cap, base_url=self.base_url)
+                                                                 max_tokens=cap, base_url=self.base_url, **({"images": images} if images else {}))
         n = len(self.calls)
         self.calls.append({"n": n, "kind": "pass", "step": self.step_id, "pass_index": self.pass_index, "model": self.model,
-                           "resolved_model": served, "usage": usage, "finish_reason": finish, "chars": len(text or "")})
+                           "resolved_model": served, "usage": usage, "finish_reason": finish, "chars": len(text or ""),
+                           **({"pages_shown": [int(im["label"].rsplit(" ", 1)[1]) for im in images]} if images else {})})
         for k in ("prompt", "completion", "total"):
             self.usage[k] = self.usage.get(k, 0) + int((usage or {}).get(k) or 0)
         self.raw.append(text or "")
