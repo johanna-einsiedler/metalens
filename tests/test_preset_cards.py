@@ -242,6 +242,7 @@ def test_the_maseminer_distribution_keeps_the_masem_cards() -> None:
     gone = {p.name for p in mod.plan()}
     assert "masem-direct.card.md" not in gone and "masem-indirect.card.md" not in gone
     assert "masem-direct.png" not in gone and "masem-indirect.png" not in gone     # their inventory pictures stay
+    assert "masem.png" not in gone                                                 # and the pictures of the two MASEMiner workflows
     _kept, removed = mod.presets()
     for pid in removed:
         card = Path(ps.PRESETS_DIR) / f"{pid}.card.md"

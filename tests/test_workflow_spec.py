@@ -41,7 +41,7 @@ LEGACY = {
         {"id": "release", "kind": "release", "gate": ["extract"]},
     ],
 }
-BUNDLED_IDS = {"econ": "econ@4e6ec306", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@ae9411bc",
+BUNDLED_IDS = {"econ": "econ@4172cd45", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@38ba679e",
                "genai-work": "genai-work@861f2667", "genai-work-chain": "genai-work-chain@8bfcbee6", "masem": "masem@d13605f1"}
 
 
@@ -281,6 +281,21 @@ def test_the_workflows_page_lists_four_and_a_workflow_off_it_keeps_its_card() ->
     assert ws.pins(ind) == [("extract", ps.schema_id(presets.load_all()["masem-indirect"]))]
     assert [(s["id"], s["kind"]) for s in ind["steps"]] == [(s["id"], s["kind"]) for s in direct["steps"]] and ind["steps"][0]["source"] == "live"
     assert ind["meta"]["brands"] == direct["meta"]["brands"] and ind["meta"]["title"] == "MASEMiner indirect information"
+
+
+def test_every_listed_workflow_ships_its_picture() -> None:
+    """A listed workflow's picture is static/tiles/workflows/<id>.png (scripts/workflow_tiles.py
+    draws them); the inventory carries its URL, and a workflow without one gets None (the page
+    draws a placeholder)."""
+    from pathlib import Path
+
+    from paperlens import brands, workflow_cards
+    root = Path(workflow_cards.__file__).resolve().parent
+    for wid in workflow_cards.listed(brands.METALENS):
+        url = workflow_cards.tile_url(wid)
+        assert url == f"/static/tiles/workflows/{wid}.png", wid
+        assert (root / url.lstrip("/")).stat().st_size > 10_000
+    assert workflow_cards.tile_url("econ-claims") is None and workflow_cards.tile_url("../presets/masem-direct") is None
 
 
 def test_a_card_file_outside_the_directory_is_refused(tmp_path) -> None:

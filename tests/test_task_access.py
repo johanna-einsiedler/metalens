@@ -25,7 +25,7 @@ from paperlens import workflow_spec as ws
 from paperlens.principal import Principal
 
 SPEC = {"format": 1, "id": "acc", "meta": {"title": "Access by task"},
-        "steps": [{"id": "tables", "kind": "extract", "dataset": "tables", "preset": "econ-regression-tables@f4c44d40", "source": "supplied"},
+        "steps": [{"id": "tables", "kind": "extract", "dataset": "tables", "preset": "econ-regression-tables@7a189540", "source": "supplied"},
                   {"id": "claims", "kind": "extract", "dataset": "claims", "preset": "register-claims@f7387875", "source": "supplied"},
                   {"id": "two", "kind": "review", "label": "Two per table", "over": ["tables"], "mode": "all", "unit": "paper", "coders": 2}]}
 
@@ -98,7 +98,7 @@ def test_a_person_reads_the_papers_of_their_task_and_nothing_before(monkeypatch)
     assert a.get(f"/api/documents/{tables_doc}/view").status_code == 404
     assert a.get("/api/me/tasks").json()["tasks"] == []
     # a plain dataset's grant is as it was: every paper, at once
-    plain = owner.post("/api/datasets", json={"title": "Plain", "schema_id": "econ-regression-tables@f4c44d40", "visibility": "private"}).json()["id"]
+    plain = owner.post("/api/datasets", json={"title": "Plain", "schema_id": "econ-regression-tables@7a189540", "visibility": "private"}).json()["id"]
     assert owner.post(f"/api/datasets/{plain}/coders", json={"email": a_email}).status_code == 200
     conn.rollback()
     assert coders.is_coder(conn, plain, who_a) and [d["id"] for d in a.get("/api/datasets?coder=1").json()["datasets"]] == [plain]

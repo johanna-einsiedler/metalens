@@ -7,7 +7,8 @@
 // Every arrow is straight segments joined at right angles. Pure functions over the step list the
 // panel or the card hands over, rendered as inline SVG in the palette's own colours (base.css).
 
-const KIND_ICON = { extract: "⬚", agent: "⬚", check: "✓", derive: "Σ", vocabulary: "🏷", pages: "📖", crosscheck: "↔", loop: "↻", review: "👁", release: "⛁", pass: "⟶", compute: "ƒ" };
+import { stepIconPaths } from "./step_icons.js";      // relative: the tests load this module under node
+
 const BOX_W = 156, BOX_H = 40, COL_GAP = 38, ROW_GAP = 12, PAD = 8;
 const BAND_GAP = 26, LANE = 4;     // between two rows of boxes; the room each step with arrows into a later row takes
 
@@ -105,7 +106,8 @@ export function flowLayout(steps, opts = {}) {
   return { cols, bands, pos, edges, wraps, lane, w, h, left, right, gap, bandTop, rightEdge };
 }
 
-// the SVG: boxes coloured by kind, a dot for the step's state, the step a run is on outlined;
+// the SVG: boxes coloured by kind with the kind's icon (step_icons.js), a dot for the step's state,
+// the step a run is on outlined;
 // opts.current names that step, opts.selected the one chosen to read about, opts.href(step) may
 // give each box a link (else every box carries data-step for a click handler), opts.width
 // (pixels) or opts.maxCols says how many columns fit side by side
@@ -139,7 +141,7 @@ export function flowSvg(steps, opts = {}) {
     const extra = s.kind === "pass" && (s.k || 1) > 1 ? ` ×${s.k}` : rv ? `${rv.purpose || s.purpose ? ` · ${rv.purpose || s.purpose}` : ""}${rv.coders ? ` · ${rv.coders} coder${rv.coders === 1 ? "" : "s"}` : ""}` : "";
     const tip = [label, s.kind + (s.k > 1 ? `, ${s.k} readings` : ""), s.state ? `state: ${s.state}` : "", s.help || ""].filter(Boolean).join("\n");
     const inner = `<rect class="flow-box flow-kind-${esc(s.kind)}${s.id === opts.current ? " flow-current" : ""}${s.id === opts.selected ? " flow-selected" : ""}" x="${r1(p.x)}" y="${r1(p.y)}" width="${BOX_W}" height="${BOX_H}" rx="7"/>
-      <text class="flow-icon" x="${r1(p.x + 10)}" y="${r1(p.y + 25)}">${esc(KIND_ICON[s.kind] || "·")}</text>
+      <g class="flow-ic" transform="translate(${r1(p.x + 8)},${r1(p.y + 13)}) scale(.875)">${stepIconPaths(s.kind)}</g>
       <text class="flow-label" x="${r1(p.x + 28)}" y="${r1(p.y + 17)}">${esc(short)}</text>
       <text class="flow-sub" x="${r1(p.x + 28)}" y="${r1(p.y + 31)}">${esc(s.kind + extra)}</text>
       ${s.state ? `<circle class="flow-state flow-state-${esc(s.state)}" cx="${r1(p.x + BOX_W - 10)}" cy="${r1(p.y + 10)}" r="4"/>` : ""}

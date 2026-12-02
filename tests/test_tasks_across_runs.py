@@ -90,7 +90,7 @@ def test_a_task_is_one_per_review_step_over_every_run(monkeypatch, no_queue) -> 
     assert owner.get(f"/api/projects/{pid}").json()["tasks"][0]["gate"]["total"] == 3
     # ── the step panel: one step's declaration, the papers each run ran it on ──
     d = owner.get(f"/api/datasets/{pid}/workflow/steps/tables").json()
-    assert d["kind"] == "extract" and d["step"]["preset"] == "econ-regression-tables@f4c44d40" and [r["run_id"] for r in d["runs"]] == [r2, r1]
+    assert d["kind"] == "extract" and d["step"]["preset"] == "econ-regression-tables@7a189540" and [r["run_id"] for r in d["runs"]] == [r2, r1]
     assert [len(r["papers"]) for r in d["runs"]] == [1, 2] and all(p["title"].startswith("Paper b") and p["n_records"] == 1 for p in d["runs"][0]["papers"])
     c = owner.get(f"/api/datasets/{pid}/workflow/steps/contract").json()
     assert c["check_info"]["label"] and [len(r["papers"]) for r in c["runs"]] == [1, 2] and all(p["status"] == "checked" and isinstance(p["findings"], dict) for r in c["runs"] for p in r["papers"])

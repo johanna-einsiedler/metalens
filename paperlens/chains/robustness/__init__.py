@@ -12,8 +12,8 @@ leak_judge), their JSON schemas rendered from ``pipeline/schema.py`` (``schemas/
 ``sync/render_schemas.py``), and, as they are ported, the deterministic steps the pipeline and
 Metalens must share: assembly of the per-paper document (``computes.assemble``), headline
 regressions by the claim chain (``computes.headlines``), blinding (``computes.blind``), grading at
-printed precision (``computes.grade_regressions``, and ``computes.reproduction_fields`` for the
-verdict the export writes on the tables: the re-estimated values are no Metalens dataset), the
+printed precision (``computes.grade_regressions``, for the stage script s18: nothing of the
+re-estimation goes to Metalens), the
 completeness check (``checks.completeness``) and the fold of k extractions
 (``matchers.fold_extractions``).
 

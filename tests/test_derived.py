@@ -35,7 +35,7 @@ from paperlens import (  # noqa: E402
 )
 from paperlens import workflow_spec as ws  # noqa: E402
 
-PIN = "econ-regression-tables@f4c44d40"
+PIN = "econ-regression-tables@7a189540"
 
 
 def _wf(step: dict, *, extra: dict | None = None) -> dict:

@@ -5,6 +5,7 @@
 import { api } from "/static/api.js";
 import { flowSvg, flowWidth } from "/static/flow.js";
 import { esc, renderMarkdown } from "/static/grammar.js";
+import { stepIcon } from "/static/step_icons.js";
 
 const $ = (s) => document.querySelector(s);
 const body = $("#wc-body");
@@ -16,7 +17,7 @@ const name = (a) => [a.given, a.family].filter(Boolean).join(" ");
 const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const testDoi = (d) => /^10\.5072\//.test(d || "");
 const md = (text) => (text && text.trim() ? `<div class="md">${renderMarkdown(text)}</div>` : "");
-const KIND = { extract: "⬚ extract", agent: "⬚ agent", check: "✓ check", derive: "Σ derive", vocabulary: "🏷 vocabulary", pages: "📖 pages", crosscheck: "↔ cross-check", loop: "↻ loop", review: "👁 review", release: "⛁ release", pass: "⟶ pass", compute: "ƒ compute" };
+const KIND = { crosscheck: "cross-check" };                  // the word beside a step's icon, where it is not the kind itself
 
 export async function init(id) {
   ID = id;
@@ -65,7 +66,8 @@ function stepsHtml(c) {
       : s.kind === "compute" ? `registered code <code>${esc(s.fn || "")}</code> per paper${(s.reads || []).length ? ` reading ${s.reads.join(", ")}` : ""} · ${s.preset ? `one document per paper under <code>${esc(s.preset)}</code>${s.dataset ? ` into the <b>${esc(s.dataset)}</b> dataset` : ""}` : `edits ${esc(s.edits || "")}'s documents (${(s.writes || []).join(", ")}) through the audited path`}`
       : s.kind === "pass" ? `registered code <code>${esc(String(s.pass || "").split("@")[0])}</code> per paper${(s.reads || []).length ? ` reading ${s.reads.join(", ")}` : ""}${(s.k || 1) > 1 ? ` · ${s.k} runs matched by <code>${esc(s.match || "")}</code>` : ""} · its output in its own shape, pinned by its prompts`
       : esc(s.kind);
-    return `<li class="ds-dashrow wc-step"><span class="wc-kind">${KIND[s.kind] || esc(s.kind)}</span> <b>${esc(s.label || s.id)}</b> <code class="muted">${esc(s.id)}</code>
+    const title = `<b>${esc(s.label || s.id)}</b>`;         // a step that runs a preset opens that preset's page
+    return `<li class="ds-dashrow wc-step"><span class="wc-kind">${stepIcon(s.kind)} ${esc(KIND[s.kind] || s.kind)}</span> ${pc ? `<a class="wc-title" href="${esc(pc.url)}" title="the preset this step runs">${title}</a>` : title} <code class="muted">${esc(s.id)}</code>
       <div class="wc-what">${what}</div>${s.help ? `<div class="muted wc-help">${esc(s.help)}</div>` : ""}
       ${s.review ? `<div class="wc-review"><span class="badge ${s.review.mode === "none" ? "" : "tier-sample_verified"}">review: ${esc(reviewText(s.review))}</span></div>` : ""}</li>`;
   }).join("")}</ol>`;
@@ -162,7 +164,7 @@ function render() {
     ${citeTop(c)}
     <nav class="pc-toc">${toc}</nav>
     <section id="introduction"><h2>Introduction</h2>${md((sections.introduction || {}).body) || `<p class="md">${esc(c.description || "")}</p>`}</section>
-    <section id="steps"><h2>Steps</h2><div class="wf-flow">${flowSvg(c.steps, { width: flowWidth(body) })}</div>${md((sections.steps || {}).body)}${stepsHtml(c)}</section>
+    <section id="steps"><h2>Steps</h2><div class="wf-flow">${flowSvg(c.steps, { width: flowWidth(body), href: (s) => (s.preset_card ? s.preset_card.url : null) })}</div>${md((sections.steps || {}).body)}${stepsHtml(c)}</section>
     <section id="review"><h2>Review policy</h2>${md((sections.review || {}).body)}${reviewRows ? `<table class="ds-cc"><thead><tr><th>Step</th><th>Mode</th><th>Size</th><th>Unit</th><th>Strata</th><th>Coders</th><th>Holds</th></tr></thead><tbody>${reviewRows}</tbody></table>` : `<p class="muted">No step declares a review.</p>`}</section>
     <section id="checks"><h2>Checks</h2>${checksHtml(c)}</section>
     <section id="verification"><h2>Verification</h2>${Object.entries(((c.stamps || {}).steps) || {}).map(([sid, st]) => stampHtml(st, `Stamp · ${sid}`)).join("")}${md((sections.verification || {}).body)}${verificationLive(c)}${sections.limitations ? `<h3 class="pc-section-h">Limitations</h3>${md(sections.limitations.body)}` : ""}</section>

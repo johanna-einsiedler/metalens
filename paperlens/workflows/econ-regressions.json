@@ -40,7 +40,7 @@
       "kind": "extract",
       "label": "Regression tables",
       "help": "one entry per estimated column, transcribed by the pipeline outside Metalens and uploaded here with the PDF",
-      "preset": "econ-regression-tables@f4c44d40",
+      "preset": "econ-regression-tables@7a189540",
       "source": "supplied"
     },
     {

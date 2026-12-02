@@ -1,11 +1,11 @@
 {
   "format": 2,
   "id": "econ-regression-tables",
-  "version": 2,
+  "version": 3,
   "meta": {
     "title": "Economics regression tables",
-    "tagline": "Every regression table of an empirical economics article, one entry per estimated regression: every printed cell with its row type, the link from each standard error to its coefficient, the regressor of interest, and the specification needed to re-run it. Each column also says whether it carries a headline result of the paper and how its re-estimation graded.",
-    "description": "One entry per regression column (a (panel, column) pair when a table has panels): outcome, target regressor(s) with the reason they are focal, the full specification (controls itemised, fixed effects, instruments, weights, clustering, sample restrictions stated operationally) and every printed cell with its row type and its coefficient link. Written for the Robustness at Scale study (384 OLS articles from 17 economics journals, 2005–2025). The records are produced OUTSIDE Metalens by an agent pipeline that reads each article and writes one file per table; this preset is the schema they are imported into, not the recipe that made them. Two groups of fields are not transcribed from the article: whether a column is a headline result (a main estimate of a stated claim links to it), written by the workflow's headline step from the claims of the same paper, and how its re-estimation from the deposited code graded at printed precision, uploaded with the tables from the pipeline's grading. The re-estimated values themselves are kept in the project's repository, not in Metalens.",
+    "tagline": "Every regression table of an empirical economics article, one entry per estimated regression: every printed cell with its row type, the link from each standard error to its coefficient, the regressor of interest, and the specification needed to re-run it. Each column also says whether it carries a headline result of the paper.",
+    "description": "One entry per regression column (a (panel, column) pair when a table has panels): outcome, target regressor(s) with the reason they are focal, the full specification (controls itemised, fixed effects, instruments, weights, clustering, sample restrictions stated operationally) and every printed cell with its row type and its coefficient link. Written for the Robustness at Scale study (384 OLS articles from 17 economics journals, 2005–2025). The records are produced OUTSIDE Metalens by an agent pipeline that reads each article and writes one file per table; this preset is the schema they are imported into, not the recipe that made them. One group of fields is not transcribed from the article: whether a column is a headline result (a main estimate of a stated claim links to it), written by the workflow's headline step from the claims of the same paper.",
     "mode": "import",
     "hidden": false,
     "brands": [
@@ -111,66 +111,6 @@
         "label": "Main estimates unlinked",
         "evidence": "none",
         "help": "main results of the claims that name no column of these tables (each a finding); written by the workflow's headlines step, not by the pipeline's upload"
-      },
-      {
-        "name": "reproduced_total",
-        "type": "integer",
-        "label": "Regressions re-estimated",
-        "evidence": "none",
-        "help": "regressions the re-estimation answered for; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "reproduced_ok",
-        "type": "integer",
-        "label": "Regressions that ran",
-        "evidence": "none",
-        "help": "of those, with numbers; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "n_cells_graded",
-        "type": "integer",
-        "label": "Cells graded",
-        "evidence": "none",
-        "help": "withheld cells with a published number, over every regression; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "n_cells_matched",
-        "type": "integer",
-        "label": "Cells matched",
-        "evidence": "none",
-        "help": "reproduced within half the last printed digit; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "match_rate",
-        "type": "number",
-        "label": "Match rate",
-        "evidence": "none",
-        "range": [
-          0,
-          1
-        ],
-        "help": "cells matched over cells graded; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "n_sign_flips",
-        "type": "integer",
-        "label": "Sign flips",
-        "evidence": "none",
-        "help": "cells reproduced at the right size with the wrong sign, over every regression; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "sample_mismatches",
-        "type": "integer",
-        "label": "Sample mismatches",
-        "evidence": "none",
-        "help": "regressions whose achieved N differs from the printed N; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "scale_note",
-        "type": "string",
-        "label": "Scale note",
-        "evidence": "none",
-        "help": "a whole-paper rescaling the grader detected and applied (reproduced values 10^n x published); from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
       }
     ]
   },
@@ -549,58 +489,6 @@
         "label": "Pointed to",
         "evidence": "none",
         "help": "the abstract or introduction points to this estimate by number or by reference; written by the workflow's headlines step, not by the pipeline's upload"
-      },
-      {
-        "name": "reproduction",
-        "type": "enum",
-        "label": "Reproduction",
-        "evidence": "none",
-        "options": [
-          "match",
-          "partial",
-          "mismatch",
-          "sign_flip",
-          "failed",
-          "not_attempted",
-          "not_returned",
-          "no_cells"
-        ],
-        "help": "what the re-estimation from the deposited code made of this column: every withheld cell at printed precision (match), some (partial), none (mismatch), a value of the right size with the wrong sign (sign_flip), the agent tried and failed (failed), the data check ruled it out (not_attempted), no answer at all (not_returned), nothing to grade (no_cells); from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "cells_graded",
-        "type": "integer",
-        "label": "Cells graded",
-        "evidence": "none",
-        "help": "withheld cells with a published number; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "cells_matched",
-        "type": "integer",
-        "label": "Cells matched",
-        "evidence": "none",
-        "help": "of those, reproduced within half the last printed digit; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "sign_flips",
-        "type": "integer",
-        "label": "Sign flips",
-        "evidence": "none",
-        "help": "cells reproduced at the right size with the wrong sign; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "sample_mismatch",
-        "type": "boolean",
-        "label": "Sample mismatch",
-        "evidence": "none",
-        "help": "the N the re-estimation achieved differs from the printed N; from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
-      },
-      {
-        "name": "failure_reason",
-        "type": "string",
-        "label": "Failure reason",
-        "evidence": "none",
-        "help": "why the re-estimation did not produce numbers (data_missing_from_deposit, regression_not_in_code, code_error_unfixable, stata_edition_limit, ambiguous_spec, ...); from the pipeline's grading of its re-estimation, uploaded with the tables (empty for a paper it did not re-estimate)"
       }
     ]
   },
@@ -661,19 +549,13 @@
         ]
       },
       {
-        "id": "verdicts",
-        "label": "Headline and reproduction",
+        "id": "headline",
+        "label": "Headline",
         "fields": [
           "headline",
           "n_main",
           "main_of",
-          "pointed",
-          "reproduction",
-          "cells_graded",
-          "cells_matched",
-          "sign_flips",
-          "sample_mismatch",
-          "failure_reason"
+          "pointed"
         ]
       }
     ],
