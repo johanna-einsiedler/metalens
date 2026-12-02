@@ -41,7 +41,7 @@ LEGACY = {
         {"id": "release", "kind": "release", "gate": ["extract"]},
     ],
 }
-BUNDLED_IDS = {"econ": "econ@4172cd45", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@38ba679e",
+BUNDLED_IDS = {"econ": "econ@4172cd45", "econ-chain": "econ-chain@38cdab39", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@38ba679e",
                "genai-work": "genai-work@861f2667", "genai-work-chain": "genai-work-chain@8bfcbee6", "masem": "masem@d13605f1"}
 
 
@@ -269,10 +269,10 @@ def test_the_workflows_page_lists_four_and_a_workflow_off_it_keeps_its_card() ->
     its contract and its card, so a project declared on it runs on. The economics workflows carry
     what the ``robustness*`` ones held; those ids are gone."""
     from paperlens import brands, workflow_cards
-    assert sorted(workflow_cards.listed(brands.METALENS)) == ["econ", "genai-work-chain", "masem", "masem-indirect"]
+    assert sorted(workflow_cards.listed(brands.METALENS)) == ["econ-chain", "genai-work-chain", "masem", "masem-indirect"]
     assert sorted(workflow_cards.listed(brands.MASEMINER)) == ["masem", "masem-indirect"]
     all_wf = workflows.load_all()
-    for wid in ("genai-work", "econ-regressions", "econ-claims"):                  # off the page, documented and resolved by id
+    for wid in ("genai-work", "econ", "econ-regressions", "econ-claims"):          # off the page, documented and resolved by id
         assert all_wf[wid]["meta"]["hidden"] is True and wid in workflow_cards.card_workflows() and workflows.get_workflow(wid) is not None
         assert ws.validate(all_wf[wid])[0] == []
     assert not any(wid.startswith("robustness") for wid in all_wf)
