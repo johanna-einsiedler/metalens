@@ -173,7 +173,8 @@ def _pass(st: dict, name, source_url) -> dict:
     k = int(st.get("k") or 1)
     how = ["It runs once per paper" + (f", after {_join(reads)}, whose results it reads." if reads else "."),
            f"The code builds the request from the paper's text{' and those results' if reads else ''}, calls the model"
-           f"{'' if calls == 1 else f' in {calls} steps'} with the prompt{'s' if len(prompts) > 1 else ''} below and stores the answer."]
+           f"{'' if calls == 1 else ' several times'} with the prompt{'s' if len(prompts) > 1 else ''} below and stores the answer"
+           f"{'' if calls == 1 else f' ({calls} calls per paper are planned)'}."]
     out_code = [c for c in [_source(e.get("fn"), f"Python: {code}", source_url=source_url)] if c] if e else []
     if k > 1:
         m = chains.get(str(st.get("match") or "")) if st.get("match") else None
