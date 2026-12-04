@@ -558,6 +558,12 @@ The chain's later steps: `genai_work.claims` and `genai_work.headline_plan` are 
 earlier ones (two and four to five calls per paper), `genai_work.assemble` reads all six passes
 into the document, and `genai_work.route` (a fields compute, `threshold` param) writes the
 paper's `flags`, `routed`, `route_reasons` and `triage_score` from the record it recomputes.
+A paper whose results are supplied may come with its routing: `"_route": {"flags": [{"code":
+"judge_flag", "detail": "…"}]}` on the design output, an empty list for a paper that goes to no reader.
+The project that extracted the paper has then decided with its own rule, and with flags the record
+cannot yield (a screening judge's request for a reader, a coder's flag); the step takes the decision as
+given: `routed` and `route_reasons` are the given flags', and the flags table is the chain's rows for
+the paper's estimates plus a row of kind `coder_flag` for each given flag the table does not show.
 The bundled `genai-work-chain` workflow strings them together: six passes, the assemble compute
 (dataset role `extraction`), the record and chain checks, the route compute, then the three review
 tasks and the release of `genai-work` v4.
@@ -565,7 +571,9 @@ tasks and the release of `genai-work` v4.
 Seeding: `POST …/papers` with `dispatch=false` stages a paper without running it (its own page
 text may come along as `pages`, its identity as `title`, `doi`, `abstract`, `journal`); the pass
 outputs supplied afterwards complete its chain. `scripts/seed_genai_chain.py` does this from the
-review project's files, `scripts/compare_chain.py` compares the result with the project's own. With `--manifest` the seeder
+review project's files, `scripts/compare_chain.py` compares the result with the project's own. The seeder carries what the
+project wrote on the record after its four passes: the readings' annotations, a task's label, entry type and bundle
+components (its task-label pass), and its routing (`_route`, from `labeling/review_flagged/flagged.csv` when the project has that list). With `--manifest` the seeder
 seeds a PROJECT the way `seed_accounts.py` does (owner, people, tasks), then stages and supplies.
 
 From the browser, a chain project's Workflow card takes papers two ways: "Add papers and run the
@@ -593,7 +601,7 @@ A step of kind `compute` runs a chain's registered deterministic code per paper,
 
 ```jsonc
 {"id": "extraction", "kind": "compute", "fn": "genai_work.assemble", "reads": ["exhibits", "estimands", "estimates", "design"],
- "preset": "genai-work-extraction@ddf3b7fd", "dataset": "extraction"}
+ "preset": "genai-work-extraction@004dc159", "dataset": "extraction"}
 {"id": "route", "kind": "compute", "fn": "genai_work.route", "edits": "extraction", "writes": ["paper.routed", "paper.route_reasons"],
  "findings": ["record"], "params": {"threshold": 6}}
 {"id": "headlines", "kind": "compute", "fn": "robustness.headlines", "edits": "tables", "reads": ["claims"],

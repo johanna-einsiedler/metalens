@@ -278,7 +278,11 @@ def build(paper: dict, fin: dict, heads: dict | None, claims: dict | None, pages
             if v.get("hidden"):
                 continue
             if v["filled"] in ("human", "code"):
-                out[v["field"]] = [] if v["type"] == "table" else None
+                # a code-filled task field (entry_type, task_label_components) is written by the project's task-label
+                # pass, after the four passes: a seeded paper carries it on the record, a paper the chain read itself has none
+                got = t.get(v["field"]) if v["filled"] == "code" else None
+                got = got.get("value") if isinstance(got, dict) else got
+                out[v["field"]] = got if got not in (None, "", []) else ([] if v["type"] == "table" else None)
                 continue
             cell_ = t.get(v["field"])
             out[v["field"]] = _other(cell_, v)

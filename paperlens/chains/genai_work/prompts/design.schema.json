@@ -249,6 +249,50 @@
       "page"
      ]
     },
+    "preregistration_id": {
+     "type": "object",
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "quote": {
+       "type": "string"
+      },
+      "page": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "value",
+      "quote",
+      "page"
+     ]
+    },
+    "also_reported_in": {
+     "type": "object",
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "quote": {
+       "type": "string"
+      },
+      "page": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "value",
+      "quote",
+      "page"
+     ]
+    },
     "incentivized": {
      "type": "object",
      "properties": {
@@ -399,6 +443,8 @@
     "period_end_month",
     "sample_size",
     "preregistered",
+    "preregistration_id",
+    "also_reported_in",
     "incentivized",
     "focus_topic",
     "focus_topic_secondary",
@@ -850,6 +896,28 @@
           "proposed"
          ]
         },
+        "ai_use_required": {
+         "type": "object",
+         "properties": {
+          "value": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "quote": {
+           "type": "string"
+          },
+          "page": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "value",
+          "quote",
+          "page"
+         ]
+        },
         "is_agentic": {
          "type": "object",
          "properties": {
@@ -938,6 +1006,7 @@
         "arm_notes",
         "ai_model",
         "ai_role",
+        "ai_use_required",
         "is_agentic",
         "ai_measure",
         "confidence"

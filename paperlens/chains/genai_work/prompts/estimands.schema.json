@@ -252,12 +252,94 @@
      "page"
     ]
    }
+  },
+  "subgroups": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "quote": {
+      "type": "string"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "label": {
+      "type": "string"
+     },
+     "task_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "definition": {
+      "type": "string"
+     },
+     "ordered_by": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "position": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "label",
+     "task_ids",
+     "definition",
+     "ordered_by",
+     "position",
+     "quote",
+     "page"
+    ]
+   }
+  },
+  "horizons": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "quote": {
+      "type": "string"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "label": {
+      "type": "string"
+     },
+     "task_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "definition": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "task_ids",
+     "definition",
+     "quote",
+     "page"
+    ]
+   }
   }
  },
  "required": [
   "tasks",
   "arms",
   "outcomes",
-  "estimands"
+  "estimands",
+  "subgroups",
+  "horizons"
  ]
 }

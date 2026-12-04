@@ -9,6 +9,13 @@ disagreements, the criteria the record contradicts — each with its page), ``ro
 ``route_reasons`` and ``triage_score``. It recomputes the record and its issues from the pass
 outputs, so the flags are the project's; a coder's own flags (the check workflow's
 corrections) are not read in this version.
+
+A paper whose results are supplied may come with its routing (``_route`` on the design output,
+see ``given_route``): the project that extracted it has already decided which papers go to a
+reader, with its own current rule and with flags the record cannot yield (its full-text judge's
+request for a reader, a coder's flag). Then that decision stands: ``routed`` and
+``route_reasons`` are the given ones, and the flags table is the chain's rows for the paper's
+estimates plus one row for each given flag the table does not show already.
 """
 from __future__ import annotations
 
@@ -131,11 +138,33 @@ def triage(rec, issues):
     return out
 
 
-def collect_flags(fin, heads, crit):
+_HIT = re.compile(r"\bestimate (\S+) scores \d+")
+
+
+def given_route(design) -> dict | None:
+    """The routing supplied with a paper's design output, or None when there is none (a paper the
+    chain read itself): ``"_route": {"flags": [{"code": "judge_flag", "detail": "…"}, …]}``. The paper
+    is routed when it has a flag. Returns ``{"flags": [(code, detail, estimate_id)]}``; the estimate
+    is read from a detail of the form "headline estimate E3_1 scores 7"."""
+    g = (design or {}).get("_route")
+    if not isinstance(g, dict):
+        return None
+    flags = []
+    for f in g.get("flags") or []:
+        if isinstance(f, dict) and str(f.get("code") or "").strip():
+            detail = str(f.get("detail") or "").strip()
+            m = _HIT.search(detail)
+            flags.append((str(f["code"]).strip(), detail, f.get("estimate_id") or (m.group(1) if m else None)))
+    return {"flags": flags}
+
+
+def collect_flags(fin, heads, crit, given=()):
     """The flags of a paper in the routed order — the checks' fails and warns on headline
     estimates and fails on other main rows (SOFT_CODES left out), the readings' disagreements,
     the criteria the record contradicts — each with group, estimate_id, kind, code, message,
-    source, extracted and note."""
+    source, extracted and note. ``given`` (``given_route``'s flags) adds a row of kind coder_flag
+    for each flag the rows do not show already: a criterion with no row of its code, an estimate
+    with no row of its own, and every flag from outside the record."""
     rec, es = fin["record"], fin["passes"]["estimands"]
     by_est = D.contrast_rows(rec)
     estimands = {z.get("estimand_id"): z for z in es.get("estimands") or []}
@@ -162,6 +191,11 @@ def collect_flags(fin, heads, crit):
     for code, detail in crit:
         if code != "C5_size_unknown":
             flags.append({"group": "paper", "estimate_id": None, "kind": "criterion", "code": code, "message": detail, "source": "the record", "extracted": None, "note": None})
+    for code, detail, eid in given:
+        if any(f["code"] == code for f in flags if f["kind"] == "criterion") or (eid and any(f["estimate_id"] == eid for f in flags)):
+            continue
+        flags.append({"group": group_of(eid) if eid in by_est else "paper", "estimate_id": eid if eid in by_est else None, "kind": "coder_flag", "code": code,
+                      "message": detail or code, "source": "given with the paper", "extracted": None, "note": None})
     order = {"criterion": 0, "coder_flag": 1, "check_fail": 2, "unstable": 3, "check_warn": 4}
     flags.sort(key=lambda f: (0 if f["group"] == "paper" else 1, f["group"], order.get(f["kind"], 9), str(f["estimate_id"]), str(f["code"])))
     return flags
@@ -177,12 +211,12 @@ def study_quote(quotes, prefixes):
     return (qs[0].get("quote"), qs[0].get("page")) if qs else (None, None)
 
 
-def flag_rows(fin, heads, crit, pages) -> list[dict]:
+def flag_rows(fin, heads, crit, pages, given=()) -> list[dict]:
     """The ``flags`` table of the extraction contract: ``collect_flags`` with flag_id and page."""
     rec = fin["record"]
     by_est = D.contrast_rows(rec)
     rows = []
-    for k, f in enumerate(collect_flags(fin, heads, crit)):
+    for k, f in enumerate(collect_flags(fin, heads, crit, given)):
         est = by_est.get(f["estimate_id"]) if f["estimate_id"] else None
         quotes = [(q, pg) for q, pg in (D.row_quotes(est) if est else []) if q]
         if not quotes:
@@ -194,16 +228,24 @@ def flag_rows(fin, heads, crit, pages) -> list[dict]:
     return rows
 
 
-def decide(fin, heads, threshold=THRESHOLD, pages=None) -> dict:
-    """The paper's routing: the criteria, the triage of its headline estimates, the flags."""
+def decide(fin, heads, threshold=THRESHOLD, pages=None, given=None) -> dict:
+    """The paper's routing: the criteria, the triage of its headline estimates, the flags. With a
+    routing given with the paper (``given_route``) the reasons are the given flags' codes, and of
+    the criteria only those the given flags name enter the table."""
     rec = fin["record"]
     crit = criteria(rec, fin["passes"]["estimands"])
     tri = triage(rec, fin["issues"])
     heads_ids = set(heads.get("headlines") or [])
     hits = sorted(((t["estimate_id"], t["score"]) for t in tri if t["estimate_id"] in heads_ids and t["score"] >= threshold), key=lambda x: -x[1])
-    reasons = sorted({code for code, _ in crit if code != "C5_size_unknown"} | ({"triage_headline"} if hits else set()))
+    if given is None:
+        reasons = sorted({code for code, _ in crit if code != "C5_size_unknown"} | ({"triage_headline"} if hits else set()))
+        rows = flag_rows(fin, heads, crit, pages or {})
+    else:
+        codes = {code for code, _, _ in given["flags"]}
+        reasons = sorted(codes)
+        rows = flag_rows(fin, heads, [(c, d) for c, d in crit if c in codes], pages or {}, given["flags"])
     return {"criteria": crit, "triage": tri, "triage_hits": hits, "route_reasons": reasons, "routed": bool(reasons),
-            "triage_score": max((t["score"] for t in tri), default=None), "flags": flag_rows(fin, heads, crit, pages or {})}
+            "triage_score": max((t["score"] for t in tri), default=None), "flags": rows}
 
 
 def route(ctx) -> dict:
@@ -211,9 +253,14 @@ def route(ctx) -> dict:
     P = X.Pages(ctx.pages)
     fin = R.finish(ex, es, em, de, P)
     heads = H.headlines(fin["record"], ctx.reads.get("headline_plan"))
-    out = decide(fin, heads, int(ctx.params.get("threshold") or THRESHOLD), P.pages)
-    ctx.log(f"route: {'routed' if out['routed'] else 'included as extracted'}; reasons {', '.join(out['route_reasons']) or 'none'}; {len(out['flags'])} flag(s); "
-            f"triage max {out['triage_score']}")
+    given = given_route(de)
+    out = decide(fin, heads, int(ctx.params.get("threshold") or THRESHOLD), P.pages, given)
+    ctx.log(f"route: {'routed' if out['routed'] else 'included as extracted'}{' (the routing given with the paper)' if given is not None else ''}; "
+            f"reasons {', '.join(out['route_reasons']) or 'none'}; {len(out['flags'])} flag(s); triage max {out['triage_score']}")
+    if given is not None:
+        findings = [{"path": f"estimates[{eid}]" if eid else "study", "code": code, "severity": "warn", "message": detail or code, "detail": {"source": "given"}}
+                    for code, detail, eid in given["flags"]]
+        return {"paper": {"flags": out["flags"], "routed": out["routed"], "route_reasons": out["route_reasons"], "triage_score": out["triage_score"]}, "records": {}, "findings": findings}
     findings = [{"path": "study", "code": code, "severity": "info" if code == "C5_size_unknown" else "warn", "message": detail, "detail": {"source": "criterion"}} for code, detail in out["criteria"]]
     findings += [{"path": f"estimates[{eid}]", "code": "triage_headline", "severity": "warn", "message": f"headline estimate {eid} scores {score}", "detail": {"score": score}} for eid, score in out["triage_hits"]]
     return {"paper": {"flags": out["flags"], "routed": out["routed"], "route_reasons": out["route_reasons"], "triage_score": out["triage_score"]}, "records": {}, "findings": findings}

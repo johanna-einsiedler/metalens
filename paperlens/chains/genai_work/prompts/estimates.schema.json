@@ -192,6 +192,54 @@
        "null"
       ]
      },
+     "effect_scale": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "regressor": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "mean_ref_kind": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "mean_ref_where": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "mean_ref_quote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "mean_ref_page": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "placement_quote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "placement_page": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
      "quote": {
       "type": "string"
      },
@@ -241,6 +289,14 @@
      "cell_as_printed",
      "se_cell_as_printed",
      "sign_as_printed",
+     "effect_scale",
+     "regressor",
+     "mean_ref_kind",
+     "mean_ref_where",
+     "mean_ref_quote",
+     "mean_ref_page",
+     "placement_quote",
+     "placement_page",
      "quote",
      "page",
      "text_quote",

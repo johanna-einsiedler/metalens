@@ -14,7 +14,17 @@ Units:
   the one task whose sample they measure; a paper with one kind of work and one sample has one
   task. A replication of the same work with new participants is a second task; parts of one
   assignment scored separately are one task. Ids T1, T2 … in the paper's order; `sample` says
-  who did it.
+  who did it. Everything the paper reports a contrast for is listed here, work or not, so
+  that its outcomes have a home: a questionnaire, a skills or creativity test, an imagined
+  task, the AI's own output scored without a person, the take-up of the tool, a programme's
+  or a market's result are entries of this list too, and `description` says plainly what they
+  are (a later pass sorts entries by kind; nothing is dropped here). An analysis that pools
+  several entries of the paper (three sites' experiments averaged, several countries' samples
+  pooled) is its own entry whose `description` begins "pooled over T1, T2 …"; it is never
+  merged into one of them. The participants' regular work observed over a period (office work
+  in a suite of applications, clinical practice, a developer's weekly output) is one entry.
+  In a reversed design, where the AI acts in place of a worker and the other side's reaction
+  is measured, the entry is the work replaced, and `description` says who the AI stood in for.
 - An **arm** is a condition of a task: the reference arm first (the arm the others are
   compared with; `is_reference` true, `control_type` says what it is), then one treatment arm
   per AI condition, in the paper's order. Ids C for the reference arm, then T1, T2 …; an arm
@@ -47,11 +57,30 @@ Units:
   arm, outcome, subgroup and horizon reported in a table and again in a figure or in the text
   is listed once, with every exhibit in `exhibits`. `vs_arm_id` is never the arm itself. An
   interaction (the AI effect by gender, say) is its own estimand whose `subgroup` names the
-  two groups compared.
+  two groups compared, in the order the coefficient takes them: "low skill vs high skill"
+  means the AI effect for the low-skill group minus the effect for the high-skill group, and
+  the first-named group is the one the coefficient is for. A split the paper reports by level
+  gets one estimand per level it reports, every level (the bottom quintile and the top
+  quintile, novices and experts), never one side alone; where the paper reports both the
+  levels and their interaction, all are listed.
   `statement`: one sentence of the form "In <task>, <arm> versus <reference arm> on
   <outcome>[, for <subgroup>][, at <horizon>]". `exhibits`: the ids of the tables and figures
   that hold its estimates (from the headers given; empty when the estimate is only in the
   text).
+- A **subgroup** and a **horizon** are units of their own, so that each has its sentence.
+  `subgroups` lists every subgroup an estimand names, once: `label` exactly as the estimands'
+  `subgroup` writes it, the tasks it is used in (`task_ids`), and `definition`, the variable
+  and the cut that make the group ("accounts with no organisation in their profile", "below
+  the median score on the pre-test"); for an interaction ("low skill vs high skill"), the two
+  groups it compares. Where the split is by a level of something ordered — skill, prior
+  performance, experience, tenure, education, seniority — `ordered_by` names it and `position`
+  says where the group stands: `low`, `middle` or `high` (the bottom quintile and "novices" are
+  low, "PGY3" and "above the median" are high); for an interaction, the position of the
+  first-named group, the one the coefficient is for. Both are null for a split that has no
+  order (gender, country, firm). "full sample" is not listed. `horizons` lists every horizon an estimand
+  names, once: `label` exactly as the estimands' `horizon`, the tasks, and `definition`, when
+  the measurement was taken relative to the start of the treatment. Both lists are empty when
+  the paper reports the full sample at one point of measurement only.
 
 Every unit carries `quote`: the verbatim sentence (10 to 40 words, from one page, no
 paraphrase, no ellipsis) that establishes it, and its `page`. What the sentence must say
@@ -59,8 +88,10 @@ depends on the unit: for a task, what the participants did (the work, not who th
 how many); for an arm, what this condition got or did without (the sentence that names its
 treatment, never a sentence shared with another arm, never the sentence that introduces the
 analysis); for an outcome, how it was measured; for an estimand, that this comparison is
-made or reported. Two units never carry the same sentence unless the paper has only one
-sentence about them.
+made or reported; for a subgroup, who is in the group (the sentence, table note or caption
+that defines it or says which results are for it); for a horizon, when the measurement was
+taken. Two units never carry the same sentence unless the paper has only one sentence about
+them.
 
 Codes, exactly as written. Where a code list allows `other`, use it only when no code fits,
 and put the paper's own term in the `_proposed` field beside it (`contrast_type_proposed` on

@@ -22,7 +22,7 @@ from test_workflows import _pdf, _skip
 from paperlens import coders, presets, records, review_gate, templates as tp, workflows
 from paperlens import workflow_spec as ws
 
-EXT_PIN = "genai-work-extraction@ddf3b7fd"
+EXT_PIN = "genai-work-extraction@004dc159"
 SPEC = {"format": 1, "id": "tasked", "meta": {"title": "Tasked"},
         "steps": [{"id": "extraction", "kind": "extract", "preset": EXT_PIN, "source": "supplied"},
                   {"id": "judgment", "kind": "review", "over": ["extraction"], "template": "genai-work-judgment", "mode": "all", "unit": "paper", "coders": 1}]}
@@ -39,7 +39,7 @@ def _record(spec: dict, tag: str) -> dict:
     obj = _extraction_for(spec, tag)
     t = obj["tasks"][0]
     t["task_description"] = "Write 3 memos in 45 minutes"
-    t["task_label"] = "writing"
+    t["task_label"] = "writing_editing"
     t["arms"][1]["treatment"] = "GPT-4 access"
     t["outcomes"] = [{"outcome_id": "O1", "outcome_name": "Minutes per memo", "outcome_unit": "minutes", "how_measured": "logged", "outcome_finding": "productivity_time"}]
     pm = obj["paper_metadata"]
@@ -96,7 +96,7 @@ def test_a_task_projects_the_document_takes_answers_and_closes_on_them(monkeypat
     assert pm["evidence_items"][0]["bears_on"] == ["task_name"] and pm["evidence_items"][0]["text"] == "N = ### students" and pm["title"]
     assert v["answers"] == {"paper": {}, "records": {}} and v["coding"]["as"] == c_id
     plain = c.get(f"/api/documents/{doc}/view").json()
-    assert "task" not in plain and plain["records"][0]["field_values"]["task_label"] == "writing"      # the plain view is as it was
+    assert "task" not in plain and plain["records"][0]["field_values"]["task_label"] == "writing_editing"      # the plain view is as it was
     # answers: refused outside the questions; accepted into the coding, merged per unit; an answer is no verdict
     bad = c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "unit": "", "answers": {"scale": "no-such-scale"}})
     assert bad.status_code == 422 and "not an option" in bad.text
@@ -109,7 +109,7 @@ def test_a_task_projects_the_document_takes_answers_and_closes_on_them(monkeypat
     r = c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "unit": "", "answers": {"notes": None}})
     assert "notes" not in r.json()["answers"] and r.json()["answers"]["scale"] == scale_opt                # None clears, the rest stays
     rec_id = rec["id"]
-    assert c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "record_id": rec_id, "unit": "", "answers": {"category": "writing", "verdict": "ok"}}).status_code == 200
+    assert c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "record_id": rec_id, "unit": "", "answers": {"entry_type": "single_task", "category": "writing_editing", "verdict": "ok"}}).status_code == 200
     arms = {x["arm_id"]: x["_rid"] for x in rec["field_values"]["arms"]}
     for aid, cat in (("C", "ref:no_ai_concurrent"), ("T", "ai:assistant")):
         r = c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "record_id": rec_id, "unit": f"arms#{arms[aid]}", "answers": {"category": cat, "verdict": "ok"}})
@@ -117,7 +117,7 @@ def test_a_task_projects_the_document_takes_answers_and_closes_on_them(monkeypat
     out_rid = rec["field_values"]["outcomes"][0]["_rid"]
     assert c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "record_id": rec_id, "unit": f"outcomes#{out_rid}", "answers": {"category": "productivity_time", "verdict": "ok"}}).status_code == 200
     assert c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "unit": "model_estimands.subgroup=novices", "answers": {"verdict": "ok"}}).status_code == 200
-    assert c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "record_id": rec_id, "unit": "entries#+c1", "answers": {"task_name": "A task the list lacks", "category": "writing", "verdict": "ok"}}).status_code == 200
+    assert c.post(f"/api/documents/{doc}/answers", json={"task": f"{rid}:judgment", "record_id": rec_id, "unit": "entries#+c1", "answers": {"task_name": "A task the list lacks", "entry_type": "single_task", "category": "writing_editing", "verdict": "ok"}}).status_code == 200
     conn.rollback()
     assert conn.execute("SELECT count(*) FROM coding_event WHERE document_id = %s::uuid AND status = 'noted' AND answers IS NOT NULL", (doc,)).fetchone()[0] >= 7
     assert conn.execute("SELECT verification_status FROM record_coding WHERE record_id = %s::uuid AND coder_user_id = %s::uuid", (rec_id, c_id)).fetchone()[0] == "unverified"
@@ -160,17 +160,17 @@ def test_a_task_projects_the_document_takes_answers_and_closes_on_them(monkeypat
     v2 = c.get(f"/api/documents/{doc}/view?task={rid}:judgment").json()
     assert "notes" not in v2["answers"]["paper"][""] and v2["answers"]["paper"][""]["full_review"] == "no"
     ov = owner.get(f"/api/documents/{doc}/view?task={rid}:judgment").json()
-    assert ov["template"]["blind"] is False and ov["records"][0]["field_values"]["task_label"] == "writing" and "summary" in ov["paper_metadata"]
+    assert ov["template"]["blind"] is False and ov["records"][0]["field_values"]["task_label"] == "writing_editing" and "summary" in ov["paper_metadata"]
     by = ov["answers_by_coder"]
     assert set(by) == {"coder_1", "coder_2"} and any(x["paper"][""].get("full_review") == "no" for x in by.values())
-    assert any(x["records"].get(rec_id, {}).get("", {}).get("category") == "writing" for x in by.values())
+    assert any(x["records"].get(rec_id, {}).get("", {}).get("category") == "writing_editing" for x in by.values())
     # the export carries the answers with each coding
     ex = owner.get(f"/api/datasets/{ds}/export").json()
     paper = next(p for p in ex["papers"] if p["document_id"] == doc)
     pc = [x for x in paper["paper_codings"] if x.get("answers")]
     assert pc and pc[0]["answers"]["genai-work-judgment"][""]["scale"] == scale_opt
     rc = [x for x in paper["records"][0]["codings"] if x.get("answers")]
-    assert rc and rc[0]["answers"]["genai-work-judgment"][""]["category"] == "writing" and rc[0]["status"] == "verified"
+    assert rc and rc[0]["answers"]["genai-work-judgment"][""]["category"] == "writing_editing" and rc[0]["status"] == "verified"
     # the templates API
     lst = owner.get("/api/templates").json()["templates"]
     assert {t["id"] for t in lst} >= {"genai-work-judgment", "genai-work-check", "genai-work-routed"} and all(t["for"] == "genai-work-extraction" for t in lst)

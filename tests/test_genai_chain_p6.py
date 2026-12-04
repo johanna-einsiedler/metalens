@@ -72,7 +72,9 @@ def test_the_seeder_lifts_the_readings_onto_the_pass_outputs() -> None:
     assert by["design"]["output"]["tasks"][0]["_runs"] == rec["record"]["tasks"][0]["_runs"] and by["estimands"]["output"]["tasks"][0]["_runs"]["found"] == rec["record"]["tasks"][0]["_runs"]["found"]
     rows = {r.get("estimate_id") for t in rec["record"]["tasks"] for r in t["results"] if r.get("vs_arm") and r.get("_runs")}
     assert rows and all(e.get("_runs") for e in by["estimates"]["output"]["estimates"] if e["estimate_id"] in rows)
-    assert by["exhibits"]["prompt_sha256"] == rec["prompt_hash"] and by["design"]["prompt_sha256"] == "afbb8492d2"
+    assert by["exhibits"]["prompt_sha256"] == rec["prompt_hash"] and by["design"]["prompt_sha256"] == "884c340cb8"
+    t0, d0 = rec["record"]["tasks"][0], by["design"]["output"]["tasks"][0]                               # the task card's label, entry type and components ride on the design output
+    assert d0["task_label"]["value"] == t0["task_label"]["value"] and d0["entry_type"] == t0["entry_type"] and d0["task_label_components"] == t0["task_label_components"]
     assert set(by["claims"]["output"]) == set(SEED.CLAIMS_KEYS) and by["claims"]["output"]["status"] == "done"
     assert set(by["headline_plan"]["output"]) == set(SEED.PLAN_KEYS) and by["headline_plan"]["output"]["decisions"]
     meta = SEED.paper_meta(PROJECT, RID)

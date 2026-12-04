@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import csv
 import hashlib
 import json
 import sys
@@ -42,7 +43,7 @@ from paperlens.chains.genai_work import text as X  # noqa: E402
 WORKFLOW = "genai-work-chain"
 PRESET = "genai-work-extraction"
 STEP_ORDER = ("exhibits", "estimands", "estimates", "design", "claims", "headline_plan")
-DESIGN_HASH_OF_SCHEMA = {"b5ed1ca67c": "afbb8492d2", "9c7787dd92": "c10c2460c9"}   # the design prompt's hash under each taxonomy schema the project ran
+DESIGN_HASH_OF_SCHEMA = {"b5ed1ca67c": "afbb8492d2", "9c7787dd92": "c10c2460c9", "2a02427da9": "884c340cb8"}   # the design prompt's hash under each taxonomy schema the project ran
 CLAIMS_KEYS = ("status", "abstract", "intro", "sentences", "intro_sentences", "estimates_claimed", "main_unclaimed", "counts")
 PLAN_KEYS = ("units", "task_evidence", "appendix", "atomic_claims", "conclusion_sentences", "uncovered_units", "numeric_claims", "chains", "decisions")
 
@@ -119,6 +120,15 @@ def lift_runs(rec: dict, es: dict, em: dict, de: dict) -> tuple[dict, dict, dict
                 if isinstance(c, dict) and c.get("settled_by") and f in dt:
                     cell = dt[f] if isinstance(dt[f], dict) else {"value": dt[f]}
                     cell.update(value=c.get("value"), settled_by=c["settled_by"]); dt[f] = cell
+            # the project's task-label pass (its task cards, 26 Nov 2026) runs after the four passes and writes on the
+            # record: the label, which replaces the design pass's own, the entry type and a bundle's components
+            tl = t.get("task_label")
+            if isinstance(tl, dict) and tl.get("source"):
+                cell = dt.get("task_label") if isinstance(dt.get("task_label"), dict) else {"value": dt.get("task_label")}
+                cell.update({k: tl[k] for k in ("value", "proposed", "source", "settled_by") if k in tl}); dt["task_label"] = cell
+            for f in ("entry_type", "task_label_components"):
+                if t.get(f) is not None:
+                    dt[f] = copy.deepcopy(t[f])
             d_arms = {a.get("arm_id"): a for a in dt.get("arms") or []}
             for a in t.get("arms") or []:
                 da = d_arms.get(_vid(a.get("arm_id")))
@@ -138,6 +148,29 @@ def lift_runs(rec: dict, es: dict, em: dict, de: dict) -> tuple[dict, dict, dict
     return es, em, de
 
 
+def project_route(project: Path, rid: str) -> dict | None:
+    """The project's own routing of a paper, from its review list (``labeling/review_flagged/flagged.csv``: one row
+    per paper that goes to a reader, its flags joined by "; " and their details by " | "): ``{"flags": [{code,
+    detail}]}``, with no flags for a paper the list does not hold. None when the project has no such list; then the
+    chain routes by its own rule. It rides on the design output as ``_route`` and the chain's route step takes it
+    as given: the list is made by the project's current rule and holds flags the record cannot yield (the
+    full-text judge's request for a reader)."""
+    f = project / "labeling" / "review_flagged" / "flagged.csv"
+    if not f.exists():
+        return None
+    with f.open(encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r.get("record_id") == rid]
+    out, seen = [], set()
+    for r in rows:
+        codes = [c.strip() for c in (r.get("flags") or "").split(";") if c.strip()]
+        details = [d.strip() for d in (r.get("details") or "").split(" | ")]
+        for k, code in enumerate(codes):
+            detail = details[k] if len(details) == len(codes) else (r.get("details") or "").strip()
+            if (code, detail) not in seen:
+                seen.add((code, detail)); out.append({"code": code, "detail": detail})
+    return {"flags": out}
+
+
 def supplies(project: Path, rid: str, *, with_runs: bool = True, stale_plan: bool = False) -> list[dict]:
     """The pass outputs to supply for one paper, in the order they are sent: the runs (r2, r3)
     first, then the primaries in chain order, each ``{step, role, pass_index, output, prompt_sha256, stability}``."""
@@ -147,6 +180,9 @@ def supplies(project: Path, rid: str, *, with_runs: bool = True, stale_plan: boo
     if not all((ex, es, em, de)):
         raise FileNotFoundError(f"{rid}: the four pass files are not all under {d}")
     es, em, de = lift_runs(rec_file.get("record") or {}, es, em, de)
+    given = project_route(project, rid)
+    if given is not None:
+        de["_route"] = given
     stab = _json(d / "stability.json") or {}
     snap = _json(HERE.parent / "paperlens" / "chains" / "genai_work" / "taxonomy.json") or {}
     split_hash = rec_file.get("prompt_hash")
