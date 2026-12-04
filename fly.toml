@@ -40,6 +40,15 @@ primary_region = "iad"
   PAPERLENS_BASIC_USER = "beta"
   # Model used for keyless "Metalens credits" extraction (Gemini → needs PAPERLENS_GOOGLE_KEY).
   PAPERLENS_CREDIT_MODEL = "gemini-3.5-flash"
+  # ── conference sizing (5 December 2026): take these three out afterwards ──
+  # Free-trial runs one network may start per day. The default of 5 is spent by the first
+  # five people in a room that shares one Wi-Fi address.
+  PAPERLENS_ANON_TRIAL_PER_IP_DAY = "500"
+  # The web process's database pool (records.py; defaults 2 and 10). A new connection costs
+  # about 0.75 s here, so more stay open and more can be lent before a request has to open
+  # its own. /api/health/db shows whether it is enough (requests_queued, fallbacks).
+  PAPERLENS_DB_POOL_MIN = "5"
+  PAPERLENS_DB_POOL_MAX = "20"
 
 [processes]
   app = "uvicorn paperlens.app:app --host 0.0.0.0 --port 8000"
@@ -53,7 +62,9 @@ primary_region = "iad"
 [http_service]
   internal_port = 8000
   force_https = true
-  auto_stop_machines = "stop"
+  # Conference sizing: every web machine stays up ("stop" afterwards). A machine that is
+  # already stopped stays so until traffic starts it: `fly machine start <id>` wakes it now.
+  auto_stop_machines = "off"
   auto_start_machines = true
   min_machines_running = 1
   processes = ["app"]
@@ -65,7 +76,12 @@ primary_region = "iad"
     timeout = "5s"
     path = "/healthz"          # exempt from the password gate
 
+# Conference sizing: a full core each ("shared-cpu-1x" and "1gb" afterwards). A shared CPU is
+# held to 1/16 of a core once its burst allowance is spent, which sustained load does in
+# minutes. Fly applies this section on every deploy, so the size is changed here and not with
+# `fly scale vm`, which the next deploy would undo. How MANY machines run is not in this file:
+#   fly scale count app=3 worker=4 --yes        # after this has deployed; app=2 worker=2 afterwards
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "1gb"
+  size = "performance-1x"
+  memory = "2gb"
   processes = ["app", "worker"]
