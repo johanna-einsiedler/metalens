@@ -58,7 +58,7 @@ METALENS = Brand(
     tagline="AI-assisted data extraction from research papers, with human review.",
     logo="/static/logo.svg", landing="landing.html",
     credit_label="Metalens credits",
-    nav_shared=(("/dashboards", "Dashboards"), ("/catalog", "Data Catalogue"), ("/presets", "Presets"), ("/workflows", "Workflows")),
+    nav_shared=(("/dashboards", "Dashboards"), ("/catalog", "Data Catalogue"), ("/workflows", "Workflows")),   # the presets are a section of the Workflows page
     nav_personal=(("/extract", "Process papers"), ("/import", "Import"), ("/workspace", "Data review")),
     links={"source": "https://github.com/johanna-einsiedler/metalens"},
 )

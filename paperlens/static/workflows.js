@@ -1,10 +1,12 @@
 // /workflows — the workflow inventory: one card per curated workflow (a workflow with a card):
 // its picture, its name and one sentence on what it does, its latest release and DOI, and counts
 // of what was built with it. The steps and the review policy are on the workflow's own page. The
-// tiles reuse the Presets page's markup; the server already filtered by brand.
+// tiles reuse the preset tiles' markup; the server already filtered by brand. Under the workflows:
+// the curated presets ("Extraction Presets"), which have no menu entry of their own.
 import { api } from "/static/api.js";
 import { esc } from "/static/grammar.js";
 import { iconSvg } from "/static/dash/icons.js";
+import { renderPresetTiles } from "/static/preset_tiles.js";
 const $ = (s) => document.querySelector(s);
 const n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
 const name = (a) => [a.given, a.family].filter(Boolean).join(" ");
@@ -45,6 +47,7 @@ async function renderMine() {
 
 async function init() {
   renderMine();
+  renderPresetTiles($("#pr-tiles"));
   let data;
   try { data = await api.workflowCards(); }
   catch (e) { $("#wf-tiles").innerHTML = `<p class="muted">Could not load: ${esc(e.message)}</p>`; return; }

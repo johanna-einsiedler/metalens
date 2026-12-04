@@ -24,12 +24,15 @@ export async function mountAccount(sel = "#account") {
   const editing = path === "/preset" && new URLSearchParams(location.search).get("edit") === "1";
   const mine = (["/projects", "/dataset", "/extract", "/import", "/workspace", "/dashboard", "/compose"].some((p) => path.startsWith(p)) || editing)
     && !!(me && me.email);
-  document.querySelectorAll(".topbar nav a").forEach((a) => {
+  const links = [...document.querySelectorAll(".topbar nav a")];
+  const presetsLink = links.some((a) => a.getAttribute("href") === "/presets");   // a product whose menu keeps a Presets entry
+  links.forEach((a) => {
     const href = a.getAttribute("href");
     if (!href) return;
     if (a.id === "nav-mydata") { if (mine) a.classList.add("active"); }
     else if (href === path) a.classList.add("active");
     else if (href === "/presets" && path === "/preset" && !editing) a.classList.add("active");   // a card is part of the inventory
+    else if (href === "/workflows" && (path === "/workflow" || (!presetsLink && path === "/preset" && !editing))) a.classList.add("active");   // so is a workflow's card; without a Presets entry the presets live under Workflows
   });
   if (me && me.email) {
     // show the signed-in identity (links to account settings) + logout
