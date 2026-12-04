@@ -47,11 +47,14 @@ async function renderMine() {
 
 async function init() {
   renderMine();
-  renderPresetTiles($("#pr-tiles"));
+  const presets = renderPresetTiles($("#pr-tiles"));
   let data;
   try { data = await api.workflowCards(); }
   catch (e) { $("#wf-tiles").innerHTML = `<p class="muted">Could not load: ${esc(e.message)}</p>`; return; }
   const cards = data.cards || [];
   $("#wf-tiles").innerHTML = cards.length ? cards.map(tile).join("") : `<p class="muted">No workflow is documented yet.</p>`;
+  // a link to the presets (/workflows#presets, where /presets leads): the tiles above have their height only now
+  await presets;
+  if (location.hash === "#presets") $("#presets").scrollIntoView();
 }
 init();
