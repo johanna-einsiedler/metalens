@@ -116,7 +116,7 @@ def _steps(conn: psycopg.Connection, spec: dict) -> list[dict]:
             codes = dict(reg.get("codes") or {})
             if st.get("check") == "rules":                         # the rules' own codes and severities
                 codes.update({r["code"]: r.get("severity", "error") for r in ((st.get("params") or {}).get("rules") or []) if isinstance(r, dict) and isinstance(r.get("code"), str)})
-            item["check_info"] = {"label": reg.get("label"), "codes": codes, "needs_companion": bool(reg.get("needs_companion"))}
+            item["check_info"] = {"label": reg.get("label"), "description": reg.get("description"), "codes": codes, "needs_companion": bool(reg.get("needs_companion"))}
         if (st.get("input") or {}).get("previous"):
             item["reads"] = list(st["input"]["previous"])
         out.append(item)

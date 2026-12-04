@@ -7,7 +7,8 @@ reviewer (``on_fail: flag``) or fail the run (``on_fail: fail``), but it never m
 or flagged.
 
 Checks are code in this repository, not user scripts: parameters are declared and typed, the
-rule itself is reviewed like any other code.
+rule itself is reviewed like any other code. Each entry says in two sentences what it checks
+(``description``): the workflow's public page shows them under the check's name.
 """
 from __future__ import annotations
 
@@ -264,14 +265,22 @@ def check_refs(inputs: list[dict], params: dict) -> list[dict]:
 
 REGISTRY: dict[str, dict] = {
     "refs": {"label": "ids referred to across the record and its paper tables exist",
+             "description": "Looks up every id that one part of a paper's record uses to point at another part, for example a result row "
+                            "that names its arm. An id that points at nothing is reported on the record that carries it.",
              "applies_to": {"presets": "*", "unit": "entries"}, "inputs": 1,
              "params": {"refs": {"type": "table", "default": []}},
              "codes": {"dangling_ref": "error", "bad_ref": "warn"}, "fn": check_refs},
     "schema": {"label": "the declared contract, re-checked on the current values",
+               "description": "Checks the stored values against what the preset declares: required fields, types, allowed options, ranges "
+                              "and tables. It runs on the values as they are now, so it also covers a coder's corrections.",
                "applies_to": {"presets": "*", "unit": "entries"}, "inputs": 1,
                "params": {"ignore": {"type": "list", "default": ["uncited_value", "uncited_row", "missing_confidence"]}},
                "fn": check_schema},
     "regression-cells": {"label": "the printed cells of a regression column hang together",
+                         "description": "Checks that the cells of each regression column agree with each other: every standard error belongs to "
+                                        "one coefficient, the stored number is the printed one, and stars, p-values and t-statistics fit the "
+                                        "coefficient and its standard error. It also compares the number of observations stated in the sample "
+                                        "description with the one printed in the table.",
                          "applies_to": {"presets": ["econ-regression-tables", "register-tables"], "unit": "entries"}, "inputs": 1,
                          "params": {"t_tolerance": {"type": "number", "default": 0.15},
                                     "star_legend": {"type": "table", "default": [[3, 0.01], [2, 0.05], [1, 0.1]]}},
@@ -280,17 +289,32 @@ REGISTRY: dict[str, dict] = {
                                    "n_obs_varies": "info", "row_index_gap": "warn"},
                          "fn": check_regression_cells},
     "genai-work-record": {"label": "the GenAI-at-work record's structure, scale, statistics within the rounding, SD vs SE, duplicates, numbers in their quotes",
+                          "description": "Looks in each extracted record for values that cannot all be right: missing ids and baselines, implausible "
+                                         "signs and scales, intervals, p-values and significance marks that do not fit the standard error, a standard "
+                                         "deviation stored as a standard error, and the same numbers entered twice. It also checks that every number "
+                                         "appears in the quote it cites and that the quote is found on the page.",
                           "applies_to": {"presets": ["genai-work-extraction", "genai-work-extraction-evidence", "genai-work-extraction-labels",
                                                      "genai-work-extraction-values"], "unit": "entries"},
                           "inputs": 1, "params": {}, "codes": GENAI_CODES, "fn": check_genai_record},
     "genai-work-passes": {"label": "the GenAI-at-work chain's checks over its passes: the record assembled from the four passes, the exhibits, estimands and estimates, the readings' disagreements",
                           "applies_to": {"unit": "papers", "passes": ["genai_work.exhibits", "genai_work.estimands", "genai_work.estimates", "genai_work.design"]},
-                          "inputs": 4, "params": {}, "codes": GENAI_PASS_CODES, "fn": lambda inputs, params: _genai_passes(inputs, params)},
+                          "description": "Runs the review project's full list of checks on each paper, from its four readings: the record checks, "
+                                         "whether every source is found among the transcribed tables and figures, gaps and duplicates among the "
+                                         "estimands and estimates, and the statistics against each other. It also reports every field on which the "
+                                         "repeated readings of a paper disagree.",
+                          "inputs": 4, "params": {}, "codes": GENAI_PASS_CODES, "fn": lambda inputs, params: _genai_passes(inputs, params),
+                          "source": "paperlens.chains.genai_work.passes_check:check_genai_passes"},   # the function behind the deferring lambda
     "rules": {"label": "rules the workflow declares over the preset's fields: comparisons, ranges, patterns, sums across a table",
+              "description": "Applies the rules this workflow declares over the preset's fields: a comparison between two fields, a range, "
+                             "a pattern or a sum across a table. A rule that does not hold is reported under the rule's own code; a missing "
+                             "value is never a finding.",
               "applies_to": {"presets": "*", "unit": "entries"}, "inputs": 1,
               "params": {"rules": {"type": "table", "default": []}},
               "codes": {}, "fn": check_rules},                       # the codes are the rules' own (params.rules[].code)
     "claims-vs-tables": {"label": "point estimates against the transcribed table cells of the companion dataset",
+                         "description": "Compares the point estimate each claim cites with the coefficient cells of the same paper's transcribed "
+                                        "regression tables. An estimate that matches no cell of its column is an error; a cited table or figure "
+                                        "that matches no column is a warning.",
                          "applies_to": {"presets": ["register-claims"], "unit": "results", "companion": ["register-tables", "econ-regression-tables"]},
                          "inputs": 1, "needs_companion": True, "params": {},
                          "codes": {"estimate_mismatch": "error", "exhibit_unlinked": "warn"},

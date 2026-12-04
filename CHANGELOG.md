@@ -36,6 +36,38 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - The numbers on the presets' pages are the project's, measured with a model reading the PDF in one long session.
   This workflow's own output has no recorded audit yet; its page says so.
 
+### The GenAI-at-work chain on the review's taxonomy of December; task types in the label check; a routing given with a paper
+
+- The chain's taxonomy, prompts and schemas are the review project's of 1 December 2026, re-exported with
+  `scripts/export_genai_chain.py` (schema `2a02427da9`; prompts split `db533ee319`, design `884c340cb8`): 107
+  variables. The task label has twelve values (`writing_editing`, `translation`, `programming`, `data_analysis`,
+  `finding_information`, `analytical_problem_solving`, `evaluating_classifying`, `thinking_creatively`, `planning`,
+  `customer_interaction`, `physical_manual_tasks`, `other`); the AI's role gains `ai_prepares_inputs`,
+  `ai_acts_human_oversees` and `ai_as_counterpart`; a task entry has a type (`entry_type`: a single task, a bundle,
+  general work, …) and a bundle its components (`task_label_components`). Both are filled by the project's task-label
+  pass, after the four passes: the document takes them from a seeded paper's design output, and a paper the chain
+  reads itself leaves them empty.
+- The contract follows: `genai-work-extraction` version 22 (`@004dc159`). *GenAI at work — the chain*
+  (`genai-work-chain`) is version 3 (`@a71197e0`) and `genai-work` version 6 (`@acb4316e`), with the passes
+  re-pinned. A dataset made under the earlier contract keeps its frozen copy; papers under the new taxonomy go into
+  a new run.
+- The label check asks for the task type first: `genai-work-judgment` version 2 (`@a99d989b`) has a required
+  "Task type", "Parts of a bundle" (several), and the category only for a single task. The model's entry type and
+  components are hidden from the coder like its label.
+- The route step takes a routing given with a paper. A paper whose results are supplied may carry `_route`
+  (`{"flags": [{code, detail}]}`, empty for a paper that goes to no reader) on its design output: the project that
+  extracted it has decided with its own current rule and with flags the record cannot yield (its screening
+  judge's request for a reader, a coder's flag). Then `routed` and `route_reasons` are the given flags', the
+  chain's own rule does not route, and the flags table is the chain's rows for the paper's estimates plus a row
+  of kind `coder_flag` for each given flag the table does not show. A paper without `_route` is routed as before.
+- `scripts/seed_genai_chain.py` carries the task card's label (which replaces the design pass's own), the entry
+  type and the components from the project's record, and the project's routing from its review list
+  (`labeling/review_flagged/flagged.csv`), when it has one.
+- Not in this change: the chain's assembly, checks and headline rule are the port of 20 November. The project's
+  own code has moved since, so a record the chain assembles differs from the project's in details (quote
+  placement, notes, some settled cells); the headline picks agree for 166 of the 168 papers of the project's
+  release of 4 December.
+
 ### The Workflows page shows pictures and one sentence; step icons; the economics workflow reads the paper only
 
 - A tile on the Workflows page has a picture, like a preset's: on the left what the workflow makes of a paper,
@@ -59,6 +91,24 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - The two extract steps are still filled by uploads from the project's pipeline: the presets have no prompt of
   their own yet, so the workflow cannot be run from a PDF alone inside Metalens.
 - `scripts/masem_only.py` drops the pictures of the workflows the MASEMiner pages never list.
+
+### A step explains itself on a click; the presets move under the workflows
+
+- On a workflow's page, a click on a step of the diagram opens what the step does and how it works, written in
+  sentences from its declaration: what it reads, whether a model is called and how often, what a check's finding or
+  a review holds. Under it, each folded: the prompts it sends (a live extract step's preset prompt, a pass's prompt
+  files, a derive step's model calls) and its Python (the function a pass, a matcher, a compute or a check registers,
+  followed by the functions of the same file it uses, with a link to the file in the repository). New:
+  `paperlens/step_docs.py`, `GET /api/workflows/{id}/steps/{step}`. A box of the diagram no longer opens the preset's
+  page; the panel links to it.
+- The generated list of steps under the diagram is gone (kind, registered code, pins and matchers per step). What a
+  workflow's card says about its steps in its own words stays.
+- The Checks section of a workflow's page has one line per check step; a click opens two sentences on what the
+  check does. Every registered check carries them (`description` in `checks.REGISTRY`, `GET /api/checks`, a card's
+  `check_info`). The lists of finding codes are no longer on the page.
+- Metalens's menu has no *Presets* entry. The curated presets are the *Extraction Presets* section of the Workflows
+  page, under the workflows; `/presets` leads there, and *Workflows* is the active entry on a preset's and a
+  workflow's page. MASEMiner keeps its Presets page and its menu.
 
 ### The economics workflow and its tables preset take the robustness versions; the re-estimation leaves Metalens
 

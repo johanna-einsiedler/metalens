@@ -95,6 +95,10 @@ the editor and is saved like any other. Nothing is stamped by a proposal.
 | `regression-cells` | `econ-regression-tables`, `register-tables` | an se/t/p/CI row naming no coefficient (`se_dangling_ref`; a p or t row with a label of its own that names no coefficient is a test statistic and passes) or a non-coefficient (`se_refers_noncoef`), two se rows for one coefficient (`coef_many_se`), a parsed number that is not the printed one (`numeric_mismatch`), stars against the stated level (`stars_vs_level`) or the p-value (`stars_vs_p`), t against coefficient / se (`t_vs_coef_se`), the stated N against the printed N (`n_obs_vs_sample`), columns of one table with different Ns (`n_obs_varies`, a note), row indexes not from 0 (`row_index_gap`) |
 | `claims-vs-tables` | `register-claims`, needs the dataset's companion | a cited estimate no coefficient cell of the resolved column equals (`estimate_mismatch`), a cited exhibit no column matches (`exhibit_unlinked`) |
 
+Each check says in two sentences what it checks (`description` in `checks.REGISTRY`, also in
+`GET /api/checks` and a card's `check_info`): the workflow's page shows them, one fold per check
+step.
+
 Findings reach the reviewer on the card ("✗ 2 check findings — regression-cells: …"), on the cell
 each one names, and in the "check findings first" order of the entries; the Workflow panel links
 there. Parameters are declared per check (`t_tolerance`, `star_legend`, `ignore`) and typed.
@@ -557,6 +561,12 @@ The chain's later steps: `genai_work.claims` and `genai_work.headline_plan` are 
 earlier ones (two and four to five calls per paper), `genai_work.assemble` reads all six passes
 into the document, and `genai_work.route` (a fields compute, `threshold` param) writes the
 paper's `flags`, `routed`, `route_reasons` and `triage_score` from the record it recomputes.
+A paper whose results are supplied may come with its routing: `"_route": {"flags": [{"code":
+"judge_flag", "detail": "…"}]}` on the design output, an empty list for a paper that goes to no reader.
+The project that extracted the paper has then decided with its own rule, and with flags the record
+cannot yield (a screening judge's request for a reader, a coder's flag); the step takes the decision as
+given: `routed` and `route_reasons` are the given flags', and the flags table is the chain's rows for
+the paper's estimates plus a row of kind `coder_flag` for each given flag the table does not show.
 The bundled `genai-work-chain` workflow strings them together: six passes, the assemble compute
 (dataset role `extraction`), the record and chain checks, the route compute, then the three review
 tasks and the release of `genai-work` v4.
@@ -564,7 +574,9 @@ tasks and the release of `genai-work` v4.
 Seeding: `POST …/papers` with `dispatch=false` stages a paper without running it (its own page
 text may come along as `pages`, its identity as `title`, `doi`, `abstract`, `journal`); the pass
 outputs supplied afterwards complete its chain. `scripts/seed_genai_chain.py` does this from the
-review project's files, `scripts/compare_chain.py` compares the result with the project's own. With `--manifest` the seeder
+review project's files, `scripts/compare_chain.py` compares the result with the project's own. The seeder carries what the
+project wrote on the record after its four passes: the readings' annotations, a task's label, entry type and bundle
+components (its task-label pass), and its routing (`_route`, from `labeling/review_flagged/flagged.csv` when the project has that list). With `--manifest` the seeder
 seeds a PROJECT the way `seed_accounts.py` does (owner, people, tasks), then stages and supplies.
 
 From the browser, a chain project's Workflow card takes papers two ways: "Add papers and run the
@@ -616,7 +628,7 @@ A step of kind `compute` runs a chain's registered deterministic code per paper,
 
 ```jsonc
 {"id": "extraction", "kind": "compute", "fn": "genai_work.assemble", "reads": ["exhibits", "estimands", "estimates", "design"],
- "preset": "genai-work-extraction@ddf3b7fd", "dataset": "extraction"}
+ "preset": "genai-work-extraction@004dc159", "dataset": "extraction"}
 {"id": "route", "kind": "compute", "fn": "genai_work.route", "edits": "extraction", "writes": ["paper.routed", "paper.route_reasons"],
  "findings": ["record"], "params": {"threshold": 6}}
 {"id": "headlines", "kind": "compute", "fn": "robustness.headlines", "edits": "tables", "reads": ["claims"],
@@ -831,9 +843,24 @@ economics workflow; `econ-chain` reads the papers itself) and the single-dataset
 A tile on `/workflows` shows the workflow's picture, its name and one sentence (`meta.tagline`);
 the steps and the review policy are on its own page. The picture is
 `static/tiles/workflows/<id>.png`, drawn by `scripts/workflow_tiles.py` in the look of the preset
-pictures (a workflow without one gets a placeholder). On the workflow's page the name of a step
-that runs a preset, and its box in the diagram, open that preset's page. Every kind of step has
-one small icon (`static/step_icons.js`), used by the diagram, the step lists and the task tiles.
+pictures (a workflow without one gets a placeholder). Every kind of step has one small icon
+(`static/step_icons.js`), used by the diagram, the step panels and the task tiles.
+
+On the workflow's page a click on a step of the diagram explains it underneath
+(`GET /api/workflows/{id}/steps/{step}`, `paperlens/step_docs.py`): what it does (the step's
+`help`; for a check its registered description), how it works (sentences written from the
+declaration: what it reads, whether a model is called and how often, what a finding or a review
+holds), a link to the preset it runs, and, each folded, its prompts and its Python. The prompts
+are a live extract step's preset prompt, a pass's prompt files and a derive step's model calls;
+the Python is the function a pass, a matcher, a compute or a check registers, followed by the
+functions of the same file it uses, with a link to the file in the repository. A step that makes
+no model call shows no prompt (a supplied extract step among them), and a preset the viewer may
+not read shows none either. The page has no generated list of steps any more. Its Checks section
+has one line per check step; a click opens the check's description.
+
+The curated presets have no menu entry of their own on Metalens: they are the *Extraction
+Presets* section of `/workflows`, and `/presets` leads there. MASEMiner, whose menu has no
+Workflows entry, keeps its Presets page.
 
 The economics files — `econ*.json` with their cards, and the presets `econ-regression-tables`,
 `register-claims` and `register-tables` — are rendered from the Robustness-at-Scale project's
@@ -859,6 +886,7 @@ release, run_id}`. See `REPRODUCIBILITY.md`.
 | `POST /api/workflows {spec, visibility?}`, `PATCH /api/workflows/{id} {spec?, visibility?}`, `DELETE /api/workflows/{id}` | a user workflow: saved under a minted id (422 `{message, errors}` otherwise, a pin to someone else's private preset included), edited by its owner (the version moves, the contract follows), deleted when nothing runs it (409 otherwise) |
 | `GET /api/workflows/grammar`, `GET /api/checks`, `GET /api/presets/{id}/rules` | what the editor offers: the step kinds and review options this engine accepts, the checks registry with its parameters, the rules a preset's field names imply |
 | `POST /api/workflows/propose {questions, context?, feedback?, previous?, use_credits \| api_key+model \| base_url+model}` | a model proposes a preset to use (or a new preset document) and a workflow around it for what the user wants from the papers; the proposer validates both (a new preset's pin known before it is saved) and answers with the documents, path-prefixed problems, what it dropped, the calls per paper; one credit per proposal, a revision with feedback free, a failure refunded |
+| `GET /api/workflows/{id}/steps/{step}` | one step explained, for the workflow's public page: `{what, how: [sentence], preset, prompts: [{title, note, text}], code: [{title, note, file, line, source, url}], rules?}`; answers for the workflows the card answers for (a curated one, or a user workflow the caller may read) |
 | `PATCH /api/datasets/{id}` `{workflow}` | declare the dataset's workflow |
 | `GET /api/datasets/{id}/workflow` | the panel: steps with states, the active run, the gate |
 | `GET /api/datasets/{id}/workflow/steps/{step}` | one step in detail, for the panel under the diagram: its declaration and, run by run (newest first), the papers it ran on and what came of each — a pass's calls and findings, an extraction's records, a check's findings by severity, a review's items checked per paper and per coder; error messages for the owner only |

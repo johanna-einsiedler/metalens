@@ -1,7 +1,8 @@
 // /workflow?id=<curated workflow> — the public card: introduction · steps · review policy ·
 // checks · versions and citation · used by · related work. The prose comes from the workflow's
 // card markdown (level-2 sections); everything else is generated from the declaration and the
-// live database. Releases and DOIs are cut by moderators from this page.
+// live database. A click on a step of the diagram explains it underneath: what it does, how it
+// works, its prompt and its Python. Releases and DOIs are cut by moderators from this page.
 import { api } from "/static/api.js";
 import { flowSvg, flowWidth } from "/static/flow.js";
 import { esc, renderMarkdown } from "/static/grammar.js";
@@ -10,6 +11,8 @@ import { stepIcon } from "/static/step_icons.js";
 const $ = (s) => document.querySelector(s);
 const body = $("#wc-body");
 let ID = null, CARD = null, ME = null;
+let STEP = null;                    // the step explained under the diagram
+const DOCS = {};                    // what the server said about each step, by id
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 const n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
 const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
@@ -41,44 +44,58 @@ function sectionsOf(mdText) {
   return { sections: out, order };
 }
 
-function reviewText(rv) {
-  if (!rv || rv.mode === "none") return "no review";
-  const holds = rv.blocks === "next" ? "holds the run" : "holds the release";
-  const coders = rv.coders ? ` · ${rv.coders} coder${rv.coders === 1 ? "" : "s"} per paper` : "";
-  const tpl = rv.template ? ` · template ${rv.template}` : "";
-  if (rv.unit === "row") return `${rv.mode === "sample" ? `${rv.per_paper || 1} row${(rv.per_paper || 1) === 1 ? "" : "s"} of ${rv.table || "a table"} per paper` : `every row of ${rv.table || "a table"}`}${rv.where ? " that meets the filter" : ""}${tpl}${coders} · ${holds}`;
-  if (rv.mode === "all") return `every ${rv.unit === "paper" ? "paper" : "record"}${rv.where ? " that meets the filter" : ""}${tpl}${coders} · ${holds}`;
-  const size = rv.n != null ? `${rv.n} ${rv.unit === "paper" ? "papers" : "records"}` : `a ${Math.round((rv.share || 0) * 100)}% share`;
-  return `random sample of ${size}${rv.unit === "paper" ? " (whole papers)" : ""}${(rv.stratify || []).length ? `, stratified by ${rv.stratify.join(", ")}` : ""}${coders} · ${holds}`;
+// a fold: a line to click that opens what is under it (a prompt, a script, a check's description)
+const fold = (summary, inner) => `<details class="wc-fold"><summary>${summary}</summary>${inner}</details>`;
+
+// one step explained (GET /api/workflows/<id>/steps/<step>): what it does, how it works, the
+// preset it runs, then its prompts and its Python, each folded
+function stepDocHtml(d) {
+  const prompts = (d.prompts || []).map((p) => fold(`${esc(p.title)}${p.note ? ` <span class="muted">· ${esc(p.note)}</span>` : ""}`, `<pre class="wc-pre">${esc(p.text)}</pre>`)).join("");
+  const code = (d.code || []).map((c) => fold(`${esc(c.title)}${c.note ? ` <span class="muted">· ${esc(c.note)}</span>` : ""}`,
+    `<pre class="wc-pre wc-code">${esc(c.source)}</pre><p class="wc-from muted">From ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.file)}</a>` : `<code>${esc(c.file || "")}</code>`}, where the whole file is.</p>`)).join("");
+  const rules = (d.rules || []).length ? fold("The rules", `<pre class="wc-pre wc-code">${esc(JSON.stringify(d.rules, null, 2))}</pre>`) : "";
+  return `<div class="ds-card wc-doc-box"><div class="wc-doc-head">${stepIcon(d.kind)} <b>${esc(d.label)}</b> <span class="wc-doc-kind">${esc(KIND[d.kind] || d.kind)}</span>
+      <button type="button" class="wc-doc-x" id="wc-doc-x" title="close" aria-label="close">✕</button></div>
+    ${d.what ? `<h4>What it does</h4><p>${esc(d.what)}</p>` : ""}
+    ${(d.how || []).length ? `<h4>How it works</h4><ul class="wc-how">${d.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
+    ${d.preset ? `<p class="wc-doc-preset">Preset: <a href="${esc(d.preset.url)}">${esc(d.preset.title)}</a></p>` : ""}
+    ${prompts}${code}${rules}</div>`;
 }
 
-function stepsHtml(c) {
-  return `<ol class="wc-steps">${(c.steps || []).map((s) => {
-    const pc = s.preset_card;
-    const what = s.kind === "extract" || s.kind === "agent"
-      ? `${s.dataset ? `into the <b>${esc(s.dataset)}</b> dataset · ` : ""}${s.source === "supplied" ? "results made outside Metalens are uploaded into the run" : "one model call per paper on the worker"} · preset ${pc ? `<a href="${esc(pc.url)}">${esc(pc.title)}</a>` : ""} <code>${esc(s.preset || "")}</code>${pc && pc.live_schema_id && pc.live_schema_id !== s.preset ? ` <span class="muted">(the live preset is now <code>${esc(pc.live_schema_id)}</code>)</span>` : ""}${s.k > 1 ? ` · ${s.k} runs, voted` : ""}${(s.reads || []).length ? ` · reads ${s.reads.join(", ")}` : ""}`
-      : s.kind === "check" ? `<code>${esc(s.check)}</code> over ${(s.over || []).join(", ")} — ${esc((s.check_info || {}).label || "")} · on a finding at or above <code>${esc(s.severity || "error")}</code>: ${esc(s.on_fail || "note")}${(s.check_info || {}).needs_companion ? " · needs the dataset's companion" : ""}`
-      : s.kind === "vocabulary" ? `vocabulary of <code>${esc(s.column || "")}</code>`
-      : s.kind === "pages" ? `pages of <code>${esc(s.group || "")}</code> keyed by <code>${esc(s.keyed_by || "")}</code>`
-      : s.kind === "crosscheck" ? "the claims-vs-tables check against the companion dataset"
-      : s.kind === "review" ? ((s.over || []).length > 1 ? `a joint review over ${s.over.join(", ")}: each paper's documents of those steps in one worklist` : `a review over ${(s.over || []).join(", ")}: a person looks before the data counts as checked`)
-      : s.kind === "release" ? `gate on ${(s.gate || []).join(", ") || "nothing"}: the release holds while a gate step is stale or awaits review`
-      : s.kind === "compute" ? `registered code <code>${esc(s.fn || "")}</code> per paper${(s.reads || []).length ? ` reading ${s.reads.join(", ")}` : ""} · ${s.preset ? `one document per paper under <code>${esc(s.preset)}</code>${s.dataset ? ` into the <b>${esc(s.dataset)}</b> dataset` : ""}` : `edits ${esc(s.edits || "")}'s documents (${(s.writes || []).join(", ")}) through the audited path`}`
-      : s.kind === "pass" ? `registered code <code>${esc(String(s.pass || "").split("@")[0])}</code> per paper${(s.reads || []).length ? ` reading ${s.reads.join(", ")}` : ""}${(s.k || 1) > 1 ? ` · ${s.k} runs matched by <code>${esc(s.match || "")}</code>` : ""} · its output in its own shape, pinned by its prompts`
-      : esc(s.kind);
-    const title = `<b>${esc(s.label || s.id)}</b>`;         // a step that runs a preset opens that preset's page
-    return `<li class="ds-dashrow wc-step"><span class="wc-kind">${stepIcon(s.kind)} ${esc(KIND[s.kind] || s.kind)}</span> ${pc ? `<a class="wc-title" href="${esc(pc.url)}" title="the preset this step runs">${title}</a>` : title} <code class="muted">${esc(s.id)}</code>
-      <div class="wc-what">${what}</div>${s.help ? `<div class="muted wc-help">${esc(s.help)}</div>` : ""}
-      ${s.review ? `<div class="wc-review"><span class="badge ${s.review.mode === "none" ? "" : "tier-sample_verified"}">review: ${esc(reviewText(s.review))}</span></div>` : ""}</li>`;
-  }).join("")}</ol>`;
+const HINT = `<p class="muted wc-doc-hint">Click a step to read what it does and how it works.</p>`;
+
+async function showStep(sid) {
+  const box = $("#wc-doc"); if (!box) return;
+  STEP = sid;
+  body.querySelectorAll(".wf-flow .flow-box").forEach((r) => r.classList.remove("flow-selected"));
+  const st = sid && (CARD.steps || []).find((x) => x.id === sid);
+  if (!st) { STEP = null; box.innerHTML = HINT; return; }
+  const node = body.querySelector(`.wf-flow [data-step="${CSS.escape(sid)}"] .flow-box`);
+  if (node) node.classList.add("flow-selected");
+  const paint = (inner) => {
+    if (STEP !== sid) return;                                   // another step was chosen meanwhile
+    box.innerHTML = inner;
+    const x = $("#wc-doc-x"); if (x) x.onclick = () => showStep(null);
+  };
+  if (!DOCS[sid]) {
+    paint(`<div class="ds-card wc-doc-box"><div class="wc-doc-head">${stepIcon(st.kind)} <b>${esc(st.label || st.id)}</b></div><p class="muted">Loading…</p></div>`);
+    try { DOCS[sid] = await api.workflowStepDoc(ID, sid); }
+    catch (e) { paint(`<div class="ds-card wc-doc-box"><p class="muted">Couldn’t load this step: ${esc(e.message)}</p></div>`); return; }
+  }
+  paint(stepDocHtml(DOCS[sid]));
+  // under a tall diagram the panel opens out of sight: bring its start into the window
+  const top = box.getBoundingClientRect().top;
+  if (STEP === sid && top > window.innerHeight * 0.75) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: "smooth" });
 }
 
+// the checks, one line each; a click opens what the check does, in two sentences
 function checksHtml(c) {
   const rows = (c.steps || []).filter((s) => s.kind === "check" && s.check_info);
   if (!rows.length) return `<p class="muted">This workflow declares no deterministic check.</p>`;
-  return rows.map((s) => `<div class="ds-card"><div class="ds-card-h"><code>${esc(s.check)}</code> <span class="muted">· ${esc(s.check_info.label || "")}</span></div>
-    ${Object.keys(s.check_info.codes || {}).length ? `<ul class="md-list">${Object.entries(s.check_info.codes).map(([code, sev]) => `<li><code>${esc(code)}</code> <span class="muted">${esc(sev)}</span></li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Re-checks the declared contract on the stored values.</p>`}
-    ${Object.keys(s.params || {}).length ? `<p class="muted" style="font-size:12.5px;margin:4px 0 0">parameters: <code>${esc(JSON.stringify(s.params))}</code></p>` : ""}</div>`).join("");
+  return rows.map((s) => {
+    const own = s.check === "rules" ? Object.keys(s.check_info.codes || {}) : [];          // a rules check: the workflow's own rules
+    return fold(`<b>${esc(s.label || s.id)}</b>`, `<p class="wc-check-p">${esc(s.check_info.description || s.check_info.label || "")}</p>${own.length ? `<p class="wc-check-p muted">Rules: ${own.map((k) => `<code>${esc(k)}</code>`).join(", ")}</p>` : ""}`);
+  }).join("");
 }
 
 function badge(cr) { cr = cr || {}; return `<span class="badge tier-${esc(cr.tier || "ai_only")}" title="${esc(cr.label_long || "")}">${esc(cr.label || "")}</span>`; }
@@ -164,7 +181,7 @@ function render() {
     ${citeTop(c)}
     <nav class="pc-toc">${toc}</nav>
     <section id="introduction"><h2>Introduction</h2>${md((sections.introduction || {}).body) || `<p class="md">${esc(c.description || "")}</p>`}</section>
-    <section id="steps"><h2>Steps</h2><div class="wf-flow">${flowSvg(c.steps, { width: flowWidth(body), href: (s) => (s.preset_card ? s.preset_card.url : null) })}</div>${md((sections.steps || {}).body)}${stepsHtml(c)}</section>
+    <section id="steps"><h2>Steps</h2><div class="wf-flow">${flowSvg(c.steps, { width: flowWidth(body), selected: STEP })}</div><div id="wc-doc" class="wc-doc">${HINT}</div>${md((sections.steps || {}).body)}</section>
     <section id="review"><h2>Review policy</h2>${md((sections.review || {}).body)}${reviewRows ? `<table class="ds-cc"><thead><tr><th>Step</th><th>Mode</th><th>Size</th><th>Unit</th><th>Strata</th><th>Coders</th><th>Holds</th></tr></thead><tbody>${reviewRows}</tbody></table>` : `<p class="muted">No step declares a review.</p>`}</section>
     <section id="checks"><h2>Checks</h2>${checksHtml(c)}</section>
     <section id="verification"><h2>Verification</h2>${Object.entries(((c.stamps || {}).steps) || {}).map(([sid, st]) => stampHtml(st, `Stamp · ${sid}`)).join("")}${md((sections.verification || {}).body)}${verificationLive(c)}${sections.limitations ? `<h3 class="pc-section-h">Limitations</h3>${md(sections.limitations.body)}` : ""}</section>
@@ -172,6 +189,13 @@ function render() {
     <section id="used-by"><h2>Used by</h2>${(c.datasets || []).length ? (c.datasets || []).map((d) => `<div class="ds-dashrow"><a href="/dataset?id=${encodeURIComponent(d.id)}"><b>${esc(d.title || d.slug || "dataset")}</b></a> <span class="muted">· ${n(d.n_papers, "paper")} · ${n(d.n_records, "record")}</span> ${badge(d.credibility)}${(d.releases || []).filter((r) => r.doi).map((r) => ` <a class="badge" href="https://doi.org/${encodeURIComponent(r.doi)}" target="_blank" rel="noopener">v${r.number} DOI</a>`).join("")}</div>`).join("") : `<p class="muted">No public dataset declares this workflow yet.</p>`}</section>
     ${relatedMd ? `<section id="related"><h2>Related work</h2>${md(relatedMd)}</section>` : ""}
     ${extra.map((k) => `<section id="${esc(k)}"><h2>${esc(sections[k].title)}</h2>${md(sections[k].body)}</section>`).join("")}`;
+  // the diagram's boxes: a click (or Enter) explains the step under it; the same step again closes it
+  body.querySelectorAll(".wf-flow [data-step]").forEach((g) => {
+    const open = () => showStep(STEP === g.dataset.step ? null : g.dataset.step);
+    g.addEventListener("click", open);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
+  if (STEP) showStep(STEP);
   const mk = $("#wc-project");
   if (mk) mk.onclick = async () => {
     mk.disabled = true;

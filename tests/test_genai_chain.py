@@ -14,19 +14,21 @@ from paperlens.chains.genai_work import hashes, taxonomy, text  # noqa: E402
 
 
 def test_the_prompt_files_reproduce_the_projects_hashes() -> None:
-    assert hashes.split_hash() == "2b9af957a9" and hashes.design_hash() == "c10c2460c9" and hashes.claims_hash() == "de773e57b5"
-    assert hashes.exported() == {"split": "2b9af957a9", "design": "c10c2460c9", "claims": "de773e57b5"}
-    assert taxonomy.model() == "gemini-3.1-pro-preview" and taxonomy.inputs_version() == "2" and taxonomy.schema_hash() == "9c7787dd92"
-    assert len(hashes.prompt("design")) == 59875 and len(hashes.prompt("estimands")) == 12305
+    assert hashes.split_hash() == "db533ee319" and hashes.design_hash() == "884c340cb8" and hashes.claims_hash() == "de773e57b5"
+    assert hashes.exported() == {"split": "db533ee319", "design": "884c340cb8", "claims": "de773e57b5"}
+    assert taxonomy.model() == "gemini-3.1-pro-preview" and taxonomy.inputs_version() == "2" and taxonomy.schema_hash() == "2a02427da9"
+    assert len(hashes.prompt("design")) == 75616 and len(hashes.prompt("estimands")) == 15241
     for name in ("exhibits", "estimands", "estimates", "design", "claims_abstract", "claims_map", "plan_task_evidence", "plan_unit_attr", "plan_atomic", "plan_chain", "match_runs"):
         assert hashes.schema(name)["type"] == "object", name
     assert hashes.short("estimates").startswith("\n\nThe previous answer was too long")
 
 
 def test_the_taxonomy_snapshot_has_the_projects_variables() -> None:
-    assert len(taxonomy.variables()) == 102
-    assert {lvl: len(taxonomy.by_level(lvl)) for lvl in taxonomy.LEVELS} == {"study": 27, "task": 15, "arm": 17, "outcome": 9, "result": 34}
-    assert {lvl: len(taxonomy.model_fields(lvl)) for lvl in taxonomy.LEVELS} == {"study": 17, "task": 11, "arm": 16, "outcome": 0, "result": 32}
+    assert len(taxonomy.variables()) == 107
+    assert {lvl: len(taxonomy.by_level(lvl)) for lvl in taxonomy.LEVELS} == {"study": 29, "task": 17, "arm": 18, "outcome": 9, "result": 34}
+    assert {lvl: len(taxonomy.model_fields(lvl)) for lvl in taxonomy.LEVELS} == {"study": 19, "task": 11, "arm": 17, "outcome": 0, "result": 32}
+    assert "analytical_problem_solving" in taxonomy.options("task_label", "task") and "writing" not in taxonomy.options("task_label", "task")       # the labels of 26 Nov 2026
+    assert taxonomy.field("entry_type", "task")["filled"] == "code" and "bundle" in taxonomy.options("entry_type", "task") and "ai_as_counterpart" in taxonomy.options("ai_role", "arm")
     v = taxonomy.field("control_type", "arm")
     assert v["type"] == "enum" and "no_ai_concurrent" in taxonomy.options("control_type", "arm")
     assert taxonomy.kind_finding()["duration"] and taxonomy.quote_groups() == {"stats": ("stats_quote", "stats_page"), "effect": ("effect_quote", "effect_page")}

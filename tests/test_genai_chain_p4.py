@@ -250,6 +250,61 @@ def test_the_route_compute_edits_the_paper_fields_from_the_passes() -> None:
     assert out["records"] == {} and Ctx.log_lines and "routed" in Ctx.log_lines[0]
 
 
+def test_a_routing_given_with_the_paper_stands() -> None:
+    """A project that supplies a paper's results may supply its routing (``_route`` on the design output): its own
+    rule's flags and those the record cannot yield. Then the reasons are the given ones and the chain's own rule
+    does not route; the table keeps the chain's rows for the estimates and gains a row per flag it does not show."""
+    ex, es, em, de, pages = _synthetic()
+    P = X.Pages(pages)
+    fin = R.finish(ex, es, em, de, P)
+    heads = H.headlines(fin["record"], None)
+    own = RT.decide(fin, heads, 1, P.pages)                                                # the chain's rule: a criterion and a triage hit
+    assert own["routed"] is True and own["route_reasons"] == ["C5_all_sizes_below_200", "triage_headline"] and RT.given_route(de) is None
+
+    def bare(fs, drop=()):
+        return [{k: v for k, v in f.items() if k != "flag_id"} for f in fs if f["kind"] not in drop]
+    # the project did not route the paper: not routed, and the criterion its rule does not raise leaves the table
+    de["_route"] = {"flags": []}
+    none = RT.decide(fin, heads, 1, P.pages, RT.given_route(de))
+    assert none["routed"] is False and none["route_reasons"] == [] and bare(none["flags"]) == bare(own["flags"], drop=("criterion",))
+    # a flag from outside the record: a reason, and a paper-level row that comes first
+    de["_route"] = {"flags": [{"code": "judge_flag", "detail": "the judge asks for a reader"}, {"code": "", "detail": "no code: left out"}, "not a flag"]}
+    given = RT.given_route(de)
+    assert given == {"flags": [("judge_flag", "the judge asks for a reader", None)]}
+    out = RT.decide(fin, heads, 1, P.pages, given)
+    assert out["routed"] is True and out["route_reasons"] == ["judge_flag"]
+    row = out["flags"][0]
+    assert (row["kind"], row["code"], row["group"], row["estimate_id"], row["message"], row["source"]) == ("coder_flag", "judge_flag", "paper", None, "the judge asks for a reader", "given with the paper")
+    assert bare(out["flags"], drop=("coder_flag",)) == bare(none["flags"]) and [f["flag_id"] for f in out["flags"]] == [f"F{i + 1}" for i in range(len(out["flags"]))]
+    # flags the record yields: the criterion's own row, no second row for an estimate the table shows, one for an estimate it does not
+    de["_route"] = {"flags": [{"code": "C5_all_sizes_below_200", "detail": "all under 200"}, {"code": "triage_headline", "detail": "headline estimate x1 scores 7"},
+                              {"code": "triage_headline", "detail": "headline estimate zz9 scores 6"}]}
+    given = RT.given_route(de)
+    assert [f[2] for f in given["flags"]] == [None, "x1", "zz9"]
+    out = RT.decide(fin, heads, 1, P.pages, given)
+    assert out["route_reasons"] == ["C5_all_sizes_below_200", "triage_headline"] and [f["kind"] for f in out["flags"]].count("criterion") == 1
+    extra = [f for f in out["flags"] if f["kind"] == "coder_flag"]
+    assert len(extra) == 1 and extra[0]["message"] == "headline estimate zz9 scores 6" and extra[0]["group"] == "paper" and extra[0]["estimate_id"] is None
+    assert bare(out["flags"], drop=("coder_flag",)) == bare(own["flags"])
+
+    class Ctx:
+        reads = {"exhibits": ex, "estimands": es, "estimates": em, "design": de}
+        paper, params, record, log_lines = {"title": "T"}, {"threshold": 1}, None, []
+
+        def __init__(self):
+            self.pages = pages
+
+        def read(self, n):
+            return self.reads[n]
+
+        def log(self, line):
+            self.log_lines.append(line)
+    chains.load()
+    res = chains.get("genai_work.route")["fn"](Ctx())
+    assert res["paper"]["route_reasons"] == out["route_reasons"] and "given with the paper" in Ctx.log_lines[0]
+    assert [(f["code"], f["path"]) for f in res["findings"]] == [("C5_all_sizes_below_200", "study"), ("triage_headline", "estimates[x1]"), ("triage_headline", "estimates[zz9]")]
+
+
 def test_the_claims_and_plan_passes_are_registered_with_their_prompts() -> None:
     chains.load()
     c, p = chains.get("genai_work.claims"), chains.get("genai_work.headline_plan")

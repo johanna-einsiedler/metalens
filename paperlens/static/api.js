@@ -129,6 +129,7 @@ export const api = {
   updateWorkflow: (id, body) => req(`/api/workflows/${encodeURIComponent(id)}`, { ...json(body), method: "PATCH" }),
   deleteWorkflow: (id) => req(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   workflowCard: (id) => req(`/api/workflows/${encodeURIComponent(id)}/card`),
+  workflowStepDoc: (id, stepId) => req(`/api/workflows/${encodeURIComponent(id)}/steps/${encodeURIComponent(stepId)}`),
   createWorkflowRelease: (id, body) => req(`/api/workflows/${encodeURIComponent(id)}/releases`, json({ notes: "", ...(body || {}) })),
   workflowReleaseDoi: (id, n) => req(`/api/workflows/${encodeURIComponent(id)}/releases/${n}/doi`, { method: "POST" }),
   setWorkflow: (id, workflow) => req(`/api/datasets/${id}`, { ...json({ workflow }), method: "PATCH" }),

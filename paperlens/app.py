@@ -313,9 +313,13 @@ def workflow_editor_page() -> FileResponse:
 
 
 @app.get("/presets")
-def presets_page() -> FileResponse:
+def presets_page(b: brands.Brand = Depends(brand)):
     """Public: the preset inventory — one card per curated preset (what it extracts, how it was
-    verified, how to cite it, what was built with it)."""
+    verified, how to cite it, what was built with it). A product whose menu has no Presets entry
+    (Metalens) shows the inventory as a section of its Workflows page: the old address leads there."""
+    hrefs = {h for h, _ in b.nav_shared}
+    if "/presets" not in hrefs and "/workflows" in hrefs:
+        return RedirectResponse("/workflows#presets", status_code=307)
     return _page("presets.html")
 
 
@@ -1966,7 +1970,7 @@ def checks_list() -> dict:
     """The checks registry: what each check reads and finds, its parameters with their types and
     defaults — what the workflow editor offers."""
     from . import checks
-    return {"checks": [{"id": cid, "label": reg.get("label"), "applies_to": reg.get("applies_to") or {}, "inputs": reg.get("inputs", 1),
+    return {"checks": [{"id": cid, "label": reg.get("label"), "description": reg.get("description"), "applies_to": reg.get("applies_to") or {}, "inputs": reg.get("inputs", 1),
                         "params": reg.get("params") or {}, "codes": reg.get("codes") or {}, "needs_companion": bool(reg.get("needs_companion"))}
                        for cid, reg in checks.REGISTRY.items()]}
 
@@ -2085,6 +2089,26 @@ def workflow_card(workflow_id: str, db=Depends(get_db), who: Principal = Depends
             out = workflow_cards.user_card(db, row, owned=user_workflows.is_owner(db, workflow_id, who))
     if out is None:
         raise HTTPException(status_code=404, detail="No card for this workflow.")
+    return out
+
+
+@app.get("/api/workflows/{workflow_id}/steps/{step_id}")
+def workflow_step_doc(workflow_id: str, step_id: str, db=Depends(get_db), b: brands.Brand = Depends(brand),
+                      who: Principal = Depends(principal)) -> dict:
+    """Public: one step of a workflow explained — what it does, how it works, the prompt it
+    sends and the code it runs — for the workflow's page, where a click on a step of the diagram
+    opens it. Answers for the workflows the card endpoint answers for; a preset the viewer may
+    not read shows no prompt."""
+    from . import step_docs, user_workflows, workflow_cards
+    spec = workflow_cards.card_workflows().get(workflow_id.partition("@")[0])
+    if spec is None:
+        row = user_workflows.get(db, workflow_id)
+        if row is not None and user_workflows.readable(row, who):
+            spec = row["spec"]
+    out = step_docs.describe(db, spec, step_id, can_read_preset=lambda pid: presets.is_visible(db, pid, who),
+                             source_url=(b.links or {}).get("source")) if spec is not None else None
+    if out is None:
+        raise HTTPException(status_code=404, detail="No such step.")
     return out
 
 

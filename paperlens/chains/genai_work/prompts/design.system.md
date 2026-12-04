@@ -39,7 +39,7 @@ Per outcome: `outcome_id`, `outcome_finding`
 
 Classify the task and its arms. The task: its category, occupation, structure and embodiment, and the four complexity scores from the rubric, marking in the paper the sentences the scores rest on. Each arm: what the reference arm is (control_type, on the reference arm only), who its people are, their population type, expertise and representativeness (in a randomized split these are the same for every arm: copy them from the reference arm; in a comparison across populations each arm describes its own), whether the AI was agentic and how AI enters the study for the arm.
 
-Fields: `task_label`, `soc_major_group`, `task_structure`, `task_embodiment`, `k_score`, `g_score`, `i_score`, `r_score`, `task_notes`
+Fields: `entry_type`, `task_label`, `task_label_components`, `soc_major_group`, `task_structure`, `task_embodiment`, `k_score`, `g_score`, `i_score`, `r_score`, `task_notes`
 
 Per arm: `control_type`, `sample_population`, `sample_population_type`, `sample_expertise`, `sample_representativeness`, `is_agentic`, `ai_measure`, `arm_notes`
 
@@ -130,6 +130,10 @@ Per arm: `control_type`, `sample_population`, `sample_population_type`, `sample_
     - `yes`
     - `no`
     - `not_stated`: the paper does not say
+- **`preregistration_id`** — Preregistration id (text, one line; with its own quote; confidence group `design`; not shown to the coder)  
+  the registration as printed (AsPredicted #275284, AEARCTR-0012345, OSF link, a trial registry number); null when none is printed.
+- **`also_reported_in`** — Also reported in (text, one line; with its own quote; confidence group `design`; not shown to the coder)  
+  the paper's own statement that its experiment or data are also reported elsewhere: an earlier working-paper version, a companion paper on other outcomes of the same trial, a re-analysis of a published experiment (title, venue or identifier as printed); null when the paper says nothing of the kind.
 - **`incentivized`** — Performance incentives (one category; with its own quote; confidence group `design`)  
   whether participants' pay, grade or advancement depended on their performance in the task (performance pay, a bonus, a graded assignment), not merely on taking part; if unclear, default to not_stated.
     - `yes`
@@ -188,26 +192,44 @@ Per arm: `control_type`, `sample_population`, `sample_population_type`, `sample_
 - **`task_name`** — Task name (text, one line; required; covered by the row's quote; confidence group `task`)  
   a short unique name for the task made from the paper's description: 'classification of chest X-rays', 'mid-level professional writing', 'customer support chats'.
 - **`task_label`** — Task label (one category; with its own quote; open: `other` + the paper's term allowed; confidence group `task`)  
-  the category the core activity of the task falls in. The label follows the purpose of the output, not its medium ('analyse a complaint and draft a written analysis' is problem_solving_reasoning, writing being only the medium; 'write a blog post' is writing), and the specific category wins over the generic one (persuasion_negotiation, advising_recommending, summarizing_synthesis, forecasting, customer_interaction before writing, data_analysis or problem_solving_reasoning); writing only when the text itself is the product.
-    - `writing`: Producing new prose text from scratch. E.g., drafting a cover letter, press release or essay.
-    - `editing_feedback` (Editing & Feedback): Improving existing text or work, or giving written feedback on it. E.g., revising a draft for clarity, giving peer feedback on an essay.
-    - `summarizing_synthesis` (Summarizing & synthesis): Condensing or integrating given source material into a shorter account that stays faithful to the sources. E.g., summarizing a report, synthesizing findings from several papers.
-    - `translation`: Translating from one language into another while preserving the meaning.
-    - `programming`: Writing, modifying, debugging or testing code.
-    - `data_analysis`: Processing and analyzing quantitative data to produce results, models or insights. E.g., running a regression, building a spreadsheet model.
-    - `information_search`: Finding information from external sources to answer questions. E.g.,searching the web.
-    - `problem_solving_reasoning` (Problem solving & reasoning): Solving problems through reasoning. E.g., math problems, logic puzzles, exam questions.
-    - `classification_detection` (Classification & detection): Assigning items to predefined categories. E.g., labelling X-rays as normal/abnormal, flagging fake news.
-    - `evaluation_selection` (Evaluation & selection): Judging the quality of items or choosing among options, where no predefined category scheme exists. E.g., screening CVs, grading essays, picking an investment.
-    - `forecasting`: Predicting future outcomes or unknown quantities. E.g., predicting recidivism, forecasting sales.
-    - `ideation`: Generating new ideas or concepts. E.g., brainstorming product or business ideas.
-    - `visual_design`: Creating visual artifacts. E.g., illustrations, UI mockups, slides.
-    - `advising_recommending` (Advising & recommending): Producing a recommendation tailored to a specific person's or organization's situation. E.g., a treatment plan, legal advice, a consulting recommendation.
-    - `customer_interaction`: Real-time, conversational service with clients or customers. E.g., support chats.
-    - `planning_scheduling` (Planning & scheduling): Producing a plan, schedule or allocation of resources over time. E.g., a project plan, event itinerary, shift schedule.
-    - `persuasion_negotiation` (Persuasion & negotiation): Producing messages or bargaining behavior aimed at changing another party's beliefs, decisions or terms. E.g., writing a convincing message, negotiating a deal.
-    - `physical_manual_tasks` (Physical & manual tasks): catch all for tasks where the core activity is bodily work or handling physical objects, materials or equipment. E.g., assembling components, operating machinery, providing hands-on patient care.
-    - `other`
+  the category the core activity falls in, for a single task only (null for a bundle, for general work and for an entry that is no task; their parts go in task_label_components). Define the task by what the AI helped with, then label that work as if no AI were involved; label the activity by its main product, not by the occupation, the setting, the tool or the outcome the study measures; the form of the answer does not decide (an answer written as an email, or chosen from multiple-choice options, is labelled by the work needed to reach it); main effort decides: an activity that is only a small step towards another takes the other's label, and several of about the same weight make the entry a bundle.
+    - `writing_editing` (Writing & editing): producing a text, or changing, condensing or combining existing text, where the text itself is the product and is judged as a text: clear, correct, fitting or convincing (drafting a cover letter, press release or essay; revising a draft for clarity; summarizing a report; combining several articles into one overview; writing a persuasive message). If the text only delivers something else, label what it delivers: a new idea is thinking_creatively, a solution to a problem is analytical_problem_solving, and facts looked up in sources are finding_information
+    - `translation`: turning text or speech from one language into another while keeping its meaning (translating a contract; subtitling a film; interpreting in a meeting; correcting a machine translation)
+    - `programming`: writing, changing, debugging, testing or reviewing code, where working code is the product (implementing a function; fixing a bug; writing unit tests; building a web page). Code written only to compute results from data is data_analysis
+    - `data_analysis`: deriving results from a dataset by calculating, modelling, visualising or systematically coding it, where the result is not stated beforehand, also when this is done by writing code (running a regression; building a spreadsheet model; computing sales trends; coding 50 interviews for recurring themes; predicting demand with a statistical model)
+    - `finding_information`: locating or understanding what sources say in order to answer a question, where the answer is stated in a source; includes reading comprehension (searching the web for a regulation; finding a clause in a contract; answering questions about a text)
+    - `analytical_problem_solving`: working out a solution, diagnosis, decision or recommendation for a stated problem through reasoning, where the answer can be defended as right or better than others, also when it is delivered as a text such as an email or a report (solving a maths or logic problem; diagnosing a patient from a case history; analysing a business case and recommending a strategy; writing a legal opinion; deciding how many units of a product to order, given its costs and the expected demand)
+    - `evaluating_classifying` (Evaluating & classifying): judging given items, options or events on their own merits: assigning a category, rating quality, giving feedback, choosing among them, or estimating how likely or how large something is (labelling images; grading essays; screening CVs; giving peer feedback; choosing between suppliers; predicting an election result by judgement). A multiple-choice question is not evaluating_classifying just because the answers are listed: label the work needed to find the right one (a maths question with four options is analytical_problem_solving)
+    - `thinking_creatively`: developing new ideas, concepts, designs or artistic work, where originality is the aim and many different answers are fine; includes texts in which the idea counts more than the craft, such as stories, slogans and titles, and generating ideas for a business problem (brainstorming product ideas; finding a slogan; writing a short story; sketching a logo; designing a user interface). Choosing and justifying one solution is analytical_problem_solving
+    - `planning`: arranging steps, time or resources in advance to reach a given goal, where the product is a plan; includes scheduling (drawing up a project plan; scheduling shifts; planning an event; preparing a lesson plan; allocating a budget across tasks). A decision on how much to buy, order or invest is analytical_problem_solving, also when it is repeated over several rounds
+    - `customer_interaction`: serving or dealing with customers, clients or other outside parties in a live, two-way exchange (answering support chats; taking calls in a call centre; selling in a shop; handling a complaint in conversation; negotiating with a supplier)
+    - `physical_manual_tasks` (Physical & manual tasks): bodily work or handling objects, materials or equipment, where the physical activity is the core of the work (assembling components; operating machinery; delivering goods; hands-on patient care)
+    - `other`: a single task that none of the labels above fits; the paper's own term is required in `proposed` (teaching in conversation; internal meetings; data entry; filling in administrative forms). Bundles, general work and entries that are not tasks are never other
+- **`entry_type`** — Entry type (one category; with its own quote; filled in code, not by the model; confidence group `task`)  
+  what this entry is: a piece of work the participants did and then its task type (single_task, bundle, general_work), or something else the paper reports results for. The task figures count the three task types; the other kinds keep their outcomes and stay out of the figures by task.
+    - `single_task`: one core activity with one main kind of output, whether set by the researchers or observed in people's regular work. The number of activities decides, not the setting: regular work observed over months is a single task if it is mainly one activity (writing a cover letter in an online experiment; developers' code contributions on GitHub; agents' customer chats over a year; doctors writing clinical notes with an AI scribe). Gets one task_label
+    - `bundle` (Bundle of tasks): a defined set of different pieces of work that the study tested together, with a result only for the set as a whole (a consulting case with analysis, writing and a presentation scored together; a battery of short tasks with one combined score). If the paper reports a result for each piece, each piece is a single task. No task_label; up to three labels for its parts in task_label_components, the largest first, or in the paper's order when they weigh about the same
+    - `general_work`: a whole job or period of work with several activities that are not set in advance and cannot be separated (office workers' email, documents and meetings over several months; physicians' clinical practice as a whole). No task_label; up to three labels for its activities in task_label_components if the paper describes them, the largest first, otherwise none
+    - `pooled` (Pooled over other entries): an analysis that pools other entries of this paper (three companies' experiments averaged, several countries' samples pooled); its description names the entries pooled; never counted as a task
+    - `survey_or_test` (Survey, test or imagined task): a questionnaire, a skills or creativity test with no work product (a divergent-association test, an AI-literacy scale), a willingness-to-pay elicitation, or a task the participants only imagined doing
+    - `ai_use_or_adoption` (Use or adoption of the AI): how much the participants used or took up the AI, or how they got around a ban (VPN searches, Tor use): an outcome of access, not work done with the tool
+    - `ai_only_output` (The AI's own output): no person did the work: the AI's output was produced and scored (a model benchmark, AI-only forecasts, readability of AI summaries)
+    - `programme_or_market_result`: an outcome of a programme, a population or a market rather than of people doing a task: hospital visits of a patient population, quality metrics of a programme, price accuracy of a market, employment after a training workshop
+    - `step_or_check_of_another_entry`: a rating round, a text analysis, a replication check or a participation count that belongs to another entry of this paper; it carries no task of its own
+- **`task_label_components`** — Task label components (several categories; with its own quote; filled in code, not by the model)  
+  for a bundle or general work: the labels of its parts, the largest first, at most three (a bundle whose parts weigh about the same lists them in the paper's order; general work only when the paper describes the activities); empty for a single task and for an entry that is no task; never other.
+    - `writing_editing` (Writing & editing): producing a text, or changing, condensing or combining existing text, where the text itself is the product and is judged as a text: clear, correct, fitting or convincing (drafting a cover letter, press release or essay; revising a draft for clarity; summarizing a report; combining several articles into one overview; writing a persuasive message). If the text only delivers something else, label what it delivers: a new idea is thinking_creatively, a solution to a problem is analytical_problem_solving, and facts looked up in sources are finding_information
+    - `translation`: turning text or speech from one language into another while keeping its meaning (translating a contract; subtitling a film; interpreting in a meeting; correcting a machine translation)
+    - `programming`: writing, changing, debugging, testing or reviewing code, where working code is the product (implementing a function; fixing a bug; writing unit tests; building a web page). Code written only to compute results from data is data_analysis
+    - `data_analysis`: deriving results from a dataset by calculating, modelling, visualising or systematically coding it, where the result is not stated beforehand, also when this is done by writing code (running a regression; building a spreadsheet model; computing sales trends; coding 50 interviews for recurring themes; predicting demand with a statistical model)
+    - `finding_information`: locating or understanding what sources say in order to answer a question, where the answer is stated in a source; includes reading comprehension (searching the web for a regulation; finding a clause in a contract; answering questions about a text)
+    - `analytical_problem_solving`: working out a solution, diagnosis, decision or recommendation for a stated problem through reasoning, where the answer can be defended as right or better than others, also when it is delivered as a text such as an email or a report (solving a maths or logic problem; diagnosing a patient from a case history; analysing a business case and recommending a strategy; writing a legal opinion; deciding how many units of a product to order, given its costs and the expected demand)
+    - `evaluating_classifying` (Evaluating & classifying): judging given items, options or events on their own merits: assigning a category, rating quality, giving feedback, choosing among them, or estimating how likely or how large something is (labelling images; grading essays; screening CVs; giving peer feedback; choosing between suppliers; predicting an election result by judgement). A multiple-choice question is not evaluating_classifying just because the answers are listed: label the work needed to find the right one (a maths question with four options is analytical_problem_solving)
+    - `thinking_creatively`: developing new ideas, concepts, designs or artistic work, where originality is the aim and many different answers are fine; includes texts in which the idea counts more than the craft, such as stories, slogans and titles, and generating ideas for a business problem (brainstorming product ideas; finding a slogan; writing a short story; sketching a logo; designing a user interface). Choosing and justifying one solution is analytical_problem_solving
+    - `planning`: arranging steps, time or resources in advance to reach a given goal, where the product is a plan; includes scheduling (drawing up a project plan; scheduling shifts; planning an event; preparing a lesson plan; allocating a budget across tasks). A decision on how much to buy, order or invest is analytical_problem_solving, also when it is repeated over several rounds
+    - `customer_interaction`: serving or dealing with customers, clients or other outside parties in a live, two-way exchange (answering support chats; taking calls in a call centre; selling in a shop; handling a complaint in conversation; negotiating with a supplier)
+    - `physical_manual_tasks` (Physical & manual tasks): bodily work or handling objects, materials or equipment, where the physical activity is the core of the work (assembling components; operating machinery; delivering goods; hands-on patient care)
+    - `other`: a single task that none of the labels above fits; the paper's own term is required in `proposed` (teaching in conversation; internal meetings; data entry; filling in administrative forms). Bundles, general work and entries that are not tasks are never other
 - **`soc_major_group`** — SOC major group (one category; with its own quote; confidence group `task`)  
   the occupation the task belongs to (the work, not the participants): a legal memo is Legal (23) whoever writes it; not_applicable when none fits.
     - `11` (Management (11))
@@ -329,15 +351,23 @@ Per arm: `control_type`, `sample_population`, `sample_population_type`, `sample_
 - **`ai_model`** — AI model (text, one line; with its own quote; confidence group `arm`)  
   the exact system this arm used, with version and access route ('GPT-4 via ChatGPT Plus', 'GitHub Copilot', 'Claude Sonnet 4'); null for a no-AI reference arm or if not stated.
 - **`ai_role`** — AI role (one category; with its own quote; open: `other` + the paper's term allowed; confidence group `arm`)  
-  how the AI took part in the work in this arm; none for a no-AI reference arm.
-    - `open_ended_assistance` (Open-ended assistance): the human has open-ended access and uses it however they like; a general-purpose chatbot or agent is open_ended_assistance
+  how the work was divided between the person and the AI in this arm, one code: the person asks the AI on demand (open_ended_assistance); the AI drafts and the person edits (human_review); the person produces and the AI gives feedback (ai_review); the AI recommends and the person decides (ai_advice); the AI prepares the inputs the person works from (ai_prepares_inputs); the AI acts and the person oversees (ai_acts_human_oversees, the agentic case); the AI is the other party (ai_as_counterpart); the AI alone, no person (ai_only); none for a no-AI reference arm. Whether use was required or optional is ai_use_required, not a role.
+    - `open_ended_assistance` (Open-ended assistance): the person does the work and may ask the AI anything, as often as they like: a chatbot, a coding assistant in the editor, a general-purpose model with free access
       How was AI used to solve the task?
-    - `ai_review`: The human produces the work and AI provides feedback.
-    - `ai_advice`: AI gives a recommendation like a prediction or a label but human makes decision. E.g. radiology image classification or algorithmic hiring
-    - `human_review`: AI produces the work and the human reviews it.
-    - `ai_only` (AI-only): Full delegation with human limited to prompting, guiding and giving feedback.
+    - `ai_review`: the person produces the work and the AI reviews it: feedback, corrections, suggestions on a draft, automated grading the person sees
+    - `ai_advice`: the AI gives a recommendation, prediction, label or ranking and the person makes the decision: decision support, suggested categories, pre-generated advice shown before the choice
+    - `human_review`: the AI produces the draft or the output and the person reviews, edits or signs it: an AI scribe's note, a drafted pitch or reply the person may change, pre-generated text the person finalises
+    - `ai_only` (AI-only): no person did the work in this arm: the AI's own output was produced and scored
+    - `ai_prepares_inputs` (AI prepares the inputs): the AI produces what the person works from, and the person does the work: a chart or document summary read before the task, retrieved or pre-filled material, a transcript; the person does not edit the AI output as the product [added in batch review-2026-11-25]
+    - `ai_acts_human_oversees` (AI acts, the person oversees): the AI carries out the task or deals with third parties on the person's behalf and the person supervises, intervenes or approves: an agent replying to customers or followers, an autonomous assistant facing patients, a workflow the AI runs with a person in the loop; is_agentic is usually true [added in batch review-2026-11-25]
+    - `ai_as_counterpart` (AI as the other party): the AI is the party the person deals with rather than a tool: a negotiation counterpart, a simulated client, patient or interviewer, a teammate the person works alongside [added in batch review-2026-11-25]
     - `none`: the arm did not use AI (a no-AI reference arm)
     - `other`
+- **`ai_use_required`** — AI use required (one category; with its own quote; confidence group `arm`; not shown to the coder)  
+  whether the people in this arm had to use the AI (assigned, mandated, built into the workflow), could use it as they chose (optional access, provisioned but not enforced), or the paper does not say; null for a no-AI reference arm. It decides what an intention-to-treat estimate means (the user, 25 Nov 2026).
+    - `required`: use was assigned or built into the task
+    - `optional`: access was given and use left to the person
+    - `not_stated`: the paper does not say
 - **`is_agentic`** — Agentic tool (true / false; with its own quote; confidence group `arm`)  
   whether the AI autonomously executes a multi-step task or workflow rather than merely responding or assisting: true when it independently determines and executes successive actions toward a goal (conducting an interview, navigating software, using tools, modifying files, completing a workflow with limited human intervention); false when it responds to individual prompts, generates content, recommends or assists without executing a sequence of actions on its own; null for a no-AI reference arm.
 - **`ai_measure`** — How AI enters (one category; with its own quote; confidence group `arm`)  
@@ -370,6 +400,18 @@ A paper with several studies that differ only in the sample (a replication) gets
 study. A labour-market paper (no participants doing a task) is extracted with one entry per
 population an estimate is reported for, no arms, and the result rows carry the estimates; its
 fields and rules are added when that tier is extracted.
+
+**Task types and entries that are not tasks.** The tasks table holds every entry the paper
+reports a contrast for, so that its outcomes have a home, and `entry_type` says what each is.
+Three kinds are work the participants did and enter the figures by task: `single_task` (one core
+activity with one main kind of output, whether set by the researchers or observed in regular
+work), `bundle` (a defined set of different pieces of work tested together, with a result only
+for the set) and `general_work` (a whole job or period of work whose activities cannot be
+separated). `pooled` (an analysis over other entries of the paper, described as "pooled over T1,
+T2 …"), `survey_or_test`, `ai_use_or_adoption`, `ai_only_output`, `programme_or_market_result`
+and `step_or_check_of_another_entry` keep their outcomes and stay out of those figures. The task
+type is decided first; only a single task gets a label (team_notes/task_labels.md, 26 Nov 2026;
+in a blind test, 30 of 211 entries were no task).
 
 ## Study design
 
@@ -421,9 +463,19 @@ fields and rules are added when that tier is extracted.
   `task_notes`. The task's **`outcomes`** table lists every measure the paper reports for it with a
   contrast between arms, and its `how_measured` column says who or what evaluated the output and against what
   standard.
-- **`task_label`** classifies the core activity, what the output is judged on, not the
-  domain: writing a medical note is writing; diagnosing from an X-ray is classification;
-  solving a coding problem is programming; answering exam questions is problem solving.
+- **`task_label`** is the category the core activity falls in, for a single task only; a
+  bundle and general work carry no label but list the labels of their parts in
+  **`task_label_components`** (the largest first, at most three; a bundle whose parts weigh
+  about the same in the paper's order; general work only when the paper describes the
+  activities), and an entry that is no task has neither. The rules (team_notes/task_labels.md):
+  define the task by what the AI helped with, then label that work as if no AI were involved (an
+  AI scribe writing up clinical notes makes the task writing the notes, `writing_editing`, not
+  the doctor's whole job); label the activity by its main product, not the occupation, the
+  setting, the tool or the outcome measured; the form of the answer does not decide (an answer
+  written as an email, or chosen from multiple-choice options, is labelled by the work needed to
+  reach it); main effort decides: a small step towards another activity takes the other's
+  label, and several activities of about the same weight make a bundle. `other` needs the
+  paper's own term and is never a bundle, general work or a non-task.
 - **`soc_major_group`** is the occupation the work belongs to, not the participants'
   occupation: students drafting a legal memo give Legal (23); crowdworkers writing marketing
   copy give Arts, Design, Entertainment, Sports, and Media (27); a laboratory task with no
@@ -558,4 +610,13 @@ asks for.
   `other` where the field is open. A value the paper does not give is null with an empty
   quote, never a guess and never a placeholder word ("not stated", "unclear", "n/a") written
   into a field; every quote is verbatim, from one page.
+- Each quote supports its own field: it is the passage a reader needs to agree with that
+  value, not one that merely mentions the arm or the tool. For a category it holds what
+  decides the code: for `ai_role`, the division of labour — for open-ended assistance, that
+  the participants were free to use a general assistant (access, and encouragement or
+  freedom to use it, in the paper's words); for any other role, what the AI produced and what
+  the person did with it, not only the tool's name; for `ai_model`, the model's name; for
+  `control_type`, what the reference arm had instead of the AI; for `task_label`, what the
+  participants did; for `sample_expertise`, their training or experience. Two fields share a
+  quote only when one sentence decides both; otherwise each takes its own.
 - The reference arm's `control_type` is given in the user message: copy it.

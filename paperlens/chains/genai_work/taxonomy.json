@@ -1,5 +1,5 @@
 {
- "schema_hash": "9c7787dd92",
+ "schema_hash": "2a02427da9",
  "model": "gemini-3.1-pro-preview",
  "inputs_version": "2",
  "levels": [
@@ -715,6 +715,42 @@
    "columns": null,
    "derive_from": null,
    "hidden": false
+  },
+  {
+   "field": "preregistration_id",
+   "level": "study",
+   "type": "string",
+   "label": "Preregistration id",
+   "help": "the registration as printed (AsPredicted #275284, AEARCTR-0012345, OSF link, a trial registry number); null when none is printed",
+   "sheet": null,
+   "options": null,
+   "ev": "value",
+   "conf": "design",
+   "open": false,
+   "required": false,
+   "filled": "model",
+   "qg": null,
+   "columns": null,
+   "derive_from": null,
+   "hidden": true
+  },
+  {
+   "field": "also_reported_in",
+   "level": "study",
+   "type": "string",
+   "label": "Also reported in",
+   "help": "the paper's own statement that its experiment or data are also reported elsewhere: an earlier working-paper version, a companion paper on other outcomes of the same trial, a re-analysis of a published experiment (title, venue or identifier as printed); null when the paper says nothing of the kind",
+   "sheet": null,
+   "options": null,
+   "ev": "value",
+   "conf": "design",
+   "open": false,
+   "required": false,
+   "filled": "model",
+   "qg": null,
+   "columns": null,
+   "derive_from": null,
+   "hidden": true
   },
   {
    "field": "incentivized",
@@ -1462,140 +1498,79 @@
    "level": "task",
    "type": "enum",
    "label": "Task label",
-   "help": "the category the core activity of the task falls in. The label follows the purpose of the output, not its medium ('analyse a complaint and draft a written analysis' is problem_solving_reasoning, writing being only the medium; 'write a blog post' is writing), and the specific category wins over the generic one (persuasion_negotiation, advising_recommending, summarizing_synthesis, forecasting, customer_interaction before writing, data_analysis or problem_solving_reasoning); writing only when the text itself is the product",
-   "sheet": "Task label",
+   "help": "the category the core activity falls in, for a single task only (null for a bundle, for general work and for an entry that is no task; their parts go in task_label_components). Define the task by what the AI helped with, then label that work as if no AI were involved; label the activity by its main product, not by the occupation, the setting, the tool or the outcome the study measures; the form of the answer does not decide (an answer written as an email, or chosen from multiple-choice options, is labelled by the work needed to reach it); main effort decides: an activity that is only a small step towards another takes the other's label, and several of about the same weight make the entry a bundle",
+   "sheet": null,
    "options": [
     {
-     "code": "writing",
-     "label": "Writing",
-     "definition": "Producing new prose text from scratch. E.g., drafting a cover letter, press release or essay.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "editing_feedback",
-     "label": "Editing & Feedback",
-     "definition": "Improving existing text or work, or giving written feedback on it. E.g., revising a draft for clarity, giving peer feedback on an essay.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "summarizing_synthesis",
-     "label": "Summarizing & synthesis",
-     "definition": "Condensing or integrating given source material into a shorter account that stays faithful to the sources. E.g., summarizing a report, synthesizing findings from several papers.",
-     "notes": "",
+     "code": "writing_editing",
+     "label": "Writing & editing",
+     "definition": "producing a text, or changing, condensing or combining existing text, where the text itself is the product and is judged as a text: clear, correct, fitting or convincing (drafting a cover letter, press release or essay; revising a draft for clarity; summarizing a report; combining several articles into one overview; writing a persuasive message). If the text only delivers something else, label what it delivers: a new idea is thinking_creatively, a solution to a problem is analytical_problem_solving, and facts looked up in sources are finding_information",
      "since": "v1"
     },
     {
      "code": "translation",
      "label": "Translation",
-     "definition": "Translating from one language into another while preserving the meaning.",
-     "notes": "",
+     "definition": "turning text or speech from one language into another while keeping its meaning (translating a contract; subtitling a film; interpreting in a meeting; correcting a machine translation)",
      "since": "v1"
     },
     {
      "code": "programming",
      "label": "Programming",
-     "definition": "Writing, modifying, debugging or testing code.",
-     "notes": "",
+     "definition": "writing, changing, debugging, testing or reviewing code, where working code is the product (implementing a function; fixing a bug; writing unit tests; building a web page). Code written only to compute results from data is data_analysis",
      "since": "v1"
     },
     {
      "code": "data_analysis",
      "label": "Data analysis",
-     "definition": "Processing and analyzing quantitative data to produce results, models or insights. E.g., running a regression, building a spreadsheet model.",
-     "notes": "",
+     "definition": "deriving results from a dataset by calculating, modelling, visualising or systematically coding it, where the result is not stated beforehand, also when this is done by writing code (running a regression; building a spreadsheet model; computing sales trends; coding 50 interviews for recurring themes; predicting demand with a statistical model)",
      "since": "v1"
     },
     {
-     "code": "information_search",
-     "label": "Information search",
-     "definition": "Finding information from external sources to answer questions. E.g.,searching the web.",
-     "notes": "",
+     "code": "finding_information",
+     "label": "Finding information",
+     "definition": "locating or understanding what sources say in order to answer a question, where the answer is stated in a source; includes reading comprehension (searching the web for a regulation; finding a clause in a contract; answering questions about a text)",
      "since": "v1"
     },
     {
-     "code": "problem_solving_reasoning",
-     "label": "Problem solving & reasoning",
-     "definition": "Solving problems through reasoning. E.g., math problems, logic puzzles, exam questions.",
-     "notes": "",
+     "code": "analytical_problem_solving",
+     "label": "Analytical problem solving",
+     "definition": "working out a solution, diagnosis, decision or recommendation for a stated problem through reasoning, where the answer can be defended as right or better than others, also when it is delivered as a text such as an email or a report (solving a maths or logic problem; diagnosing a patient from a case history; analysing a business case and recommending a strategy; writing a legal opinion; deciding how many units of a product to order, given its costs and the expected demand)",
      "since": "v1"
     },
     {
-     "code": "classification_detection",
-     "label": "Classification & detection",
-     "definition": "Assigning items to predefined categories. E.g., labelling X-rays as normal/abnormal, flagging fake news.",
-     "notes": "",
+     "code": "evaluating_classifying",
+     "label": "Evaluating & classifying",
+     "definition": "judging given items, options or events on their own merits: assigning a category, rating quality, giving feedback, choosing among them, or estimating how likely or how large something is (labelling images; grading essays; screening CVs; giving peer feedback; choosing between suppliers; predicting an election result by judgement). A multiple-choice question is not evaluating_classifying just because the answers are listed: label the work needed to find the right one (a maths question with four options is analytical_problem_solving)",
      "since": "v1"
     },
     {
-     "code": "evaluation_selection",
-     "label": "Evaluation & selection",
-     "definition": "Judging the quality of items or choosing among options, where no predefined category scheme exists. E.g., screening CVs, grading essays, picking an investment.",
-     "notes": "",
+     "code": "thinking_creatively",
+     "label": "Thinking creatively",
+     "definition": "developing new ideas, concepts, designs or artistic work, where originality is the aim and many different answers are fine; includes texts in which the idea counts more than the craft, such as stories, slogans and titles, and generating ideas for a business problem (brainstorming product ideas; finding a slogan; writing a short story; sketching a logo; designing a user interface). Choosing and justifying one solution is analytical_problem_solving",
      "since": "v1"
     },
     {
-     "code": "forecasting",
-     "label": "Forecasting",
-     "definition": "Predicting future outcomes or unknown quantities. E.g., predicting recidivism, forecasting sales.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "ideation",
-     "label": "Ideation",
-     "definition": "Generating new ideas or concepts. E.g., brainstorming product or business ideas.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "visual_design",
-     "label": "Visual design",
-     "definition": "Creating visual artifacts. E.g., illustrations, UI mockups, slides.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "advising_recommending",
-     "label": "Advising & recommending",
-     "definition": "Producing a recommendation tailored to a specific person's or organization's situation. E.g., a treatment plan, legal advice, a consulting recommendation.",
-     "notes": "",
+     "code": "planning",
+     "label": "Planning",
+     "definition": "arranging steps, time or resources in advance to reach a given goal, where the product is a plan; includes scheduling (drawing up a project plan; scheduling shifts; planning an event; preparing a lesson plan; allocating a budget across tasks). A decision on how much to buy, order or invest is analytical_problem_solving, also when it is repeated over several rounds",
      "since": "v1"
     },
     {
      "code": "customer_interaction",
      "label": "Customer interaction",
-     "definition": "Real-time, conversational service with clients or customers. E.g., support chats.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "planning_scheduling",
-     "label": "Planning & scheduling",
-     "definition": "Producing a plan, schedule or allocation of resources over time. E.g., a project plan, event itinerary, shift schedule.",
-     "notes": "",
-     "since": "v1"
-    },
-    {
-     "code": "persuasion_negotiation",
-     "label": "Persuasion & negotiation",
-     "definition": "Producing messages or bargaining behavior aimed at changing another party's beliefs, decisions or terms. E.g., writing a convincing message, negotiating a deal.",
-     "notes": "",
+     "definition": "serving or dealing with customers, clients or other outside parties in a live, two-way exchange (answering support chats; taking calls in a call centre; selling in a shop; handling a complaint in conversation; negotiating with a supplier)",
      "since": "v1"
     },
     {
      "code": "physical_manual_tasks",
      "label": "Physical & manual tasks",
-     "definition": "catch all for tasks where the core activity is bodily work or handling physical objects, materials or equipment. E.g., assembling components, operating machinery, providing hands-on patient care.",
-     "notes": "",
+     "definition": "bodily work or handling objects, materials or equipment, where the physical activity is the core of the work (assembling components; operating machinery; delivering goods; hands-on patient care)",
      "since": "v1"
     },
     {
      "code": "other",
      "label": "Other",
-     "definition": "",
-     "notes": "",
+     "definition": "a single task that none of the labels above fits; the paper's own term is required in `proposed` (teaching in conversation; internal meetings; data entry; filling in administrative forms). Bundles, general work and entries that are not tasks are never other",
      "since": "v1"
     }
    ],
@@ -1610,6 +1585,173 @@
     "task_name",
     "knowledge_education"
    ],
+   "hidden": false
+  },
+  {
+   "field": "entry_type",
+   "level": "task",
+   "type": "enum",
+   "label": "Entry type",
+   "help": "what this entry is: a piece of work the participants did and then its task type (single_task, bundle, general_work), or something else the paper reports results for. The task figures count the three task types; the other kinds keep their outcomes and stay out of the figures by task",
+   "sheet": null,
+   "options": [
+    {
+     "code": "single_task",
+     "label": "Single task",
+     "definition": "one core activity with one main kind of output, whether set by the researchers or observed in people's regular work. The number of activities decides, not the setting: regular work observed over months is a single task if it is mainly one activity (writing a cover letter in an online experiment; developers' code contributions on GitHub; agents' customer chats over a year; doctors writing clinical notes with an AI scribe). Gets one task_label",
+     "since": "v1"
+    },
+    {
+     "code": "bundle",
+     "label": "Bundle of tasks",
+     "definition": "a defined set of different pieces of work that the study tested together, with a result only for the set as a whole (a consulting case with analysis, writing and a presentation scored together; a battery of short tasks with one combined score). If the paper reports a result for each piece, each piece is a single task. No task_label; up to three labels for its parts in task_label_components, the largest first, or in the paper's order when they weigh about the same",
+     "since": "v1"
+    },
+    {
+     "code": "general_work",
+     "label": "General work",
+     "definition": "a whole job or period of work with several activities that are not set in advance and cannot be separated (office workers' email, documents and meetings over several months; physicians' clinical practice as a whole). No task_label; up to three labels for its activities in task_label_components if the paper describes them, the largest first, otherwise none",
+     "since": "v1"
+    },
+    {
+     "code": "pooled",
+     "label": "Pooled over other entries",
+     "definition": "an analysis that pools other entries of this paper (three companies' experiments averaged, several countries' samples pooled); its description names the entries pooled; never counted as a task",
+     "since": "v1"
+    },
+    {
+     "code": "survey_or_test",
+     "label": "Survey, test or imagined task",
+     "definition": "a questionnaire, a skills or creativity test with no work product (a divergent-association test, an AI-literacy scale), a willingness-to-pay elicitation, or a task the participants only imagined doing",
+     "since": "v1"
+    },
+    {
+     "code": "ai_use_or_adoption",
+     "label": "Use or adoption of the AI",
+     "definition": "how much the participants used or took up the AI, or how they got around a ban (VPN searches, Tor use): an outcome of access, not work done with the tool",
+     "since": "v1"
+    },
+    {
+     "code": "ai_only_output",
+     "label": "The AI's own output",
+     "definition": "no person did the work: the AI's output was produced and scored (a model benchmark, AI-only forecasts, readability of AI summaries)",
+     "since": "v1"
+    },
+    {
+     "code": "programme_or_market_result",
+     "label": "Programme or market result",
+     "definition": "an outcome of a programme, a population or a market rather than of people doing a task: hospital visits of a patient population, quality metrics of a programme, price accuracy of a market, employment after a training workshop",
+     "since": "v1"
+    },
+    {
+     "code": "step_or_check_of_another_entry",
+     "label": "Step or check of another entry",
+     "definition": "a rating round, a text analysis, a replication check or a participation count that belongs to another entry of this paper; it carries no task of its own",
+     "since": "v1"
+    }
+   ],
+   "ev": "value",
+   "conf": "task",
+   "open": false,
+   "required": false,
+   "filled": "code",
+   "qg": null,
+   "columns": null,
+   "derive_from": [
+    "task_name",
+    "task_notes"
+   ],
+   "hidden": false
+  },
+  {
+   "field": "task_label_components",
+   "level": "task",
+   "type": "multi",
+   "label": "Task label components",
+   "help": "for a bundle or general work: the labels of its parts, the largest first, at most three (a bundle whose parts weigh about the same lists them in the paper's order; general work only when the paper describes the activities); empty for a single task and for an entry that is no task; never other",
+   "sheet": null,
+   "options": [
+    {
+     "code": "writing_editing",
+     "label": "Writing & editing",
+     "definition": "producing a text, or changing, condensing or combining existing text, where the text itself is the product and is judged as a text: clear, correct, fitting or convincing (drafting a cover letter, press release or essay; revising a draft for clarity; summarizing a report; combining several articles into one overview; writing a persuasive message). If the text only delivers something else, label what it delivers: a new idea is thinking_creatively, a solution to a problem is analytical_problem_solving, and facts looked up in sources are finding_information",
+     "since": "v1"
+    },
+    {
+     "code": "translation",
+     "label": "Translation",
+     "definition": "turning text or speech from one language into another while keeping its meaning (translating a contract; subtitling a film; interpreting in a meeting; correcting a machine translation)",
+     "since": "v1"
+    },
+    {
+     "code": "programming",
+     "label": "Programming",
+     "definition": "writing, changing, debugging, testing or reviewing code, where working code is the product (implementing a function; fixing a bug; writing unit tests; building a web page). Code written only to compute results from data is data_analysis",
+     "since": "v1"
+    },
+    {
+     "code": "data_analysis",
+     "label": "Data analysis",
+     "definition": "deriving results from a dataset by calculating, modelling, visualising or systematically coding it, where the result is not stated beforehand, also when this is done by writing code (running a regression; building a spreadsheet model; computing sales trends; coding 50 interviews for recurring themes; predicting demand with a statistical model)",
+     "since": "v1"
+    },
+    {
+     "code": "finding_information",
+     "label": "Finding information",
+     "definition": "locating or understanding what sources say in order to answer a question, where the answer is stated in a source; includes reading comprehension (searching the web for a regulation; finding a clause in a contract; answering questions about a text)",
+     "since": "v1"
+    },
+    {
+     "code": "analytical_problem_solving",
+     "label": "Analytical problem solving",
+     "definition": "working out a solution, diagnosis, decision or recommendation for a stated problem through reasoning, where the answer can be defended as right or better than others, also when it is delivered as a text such as an email or a report (solving a maths or logic problem; diagnosing a patient from a case history; analysing a business case and recommending a strategy; writing a legal opinion; deciding how many units of a product to order, given its costs and the expected demand)",
+     "since": "v1"
+    },
+    {
+     "code": "evaluating_classifying",
+     "label": "Evaluating & classifying",
+     "definition": "judging given items, options or events on their own merits: assigning a category, rating quality, giving feedback, choosing among them, or estimating how likely or how large something is (labelling images; grading essays; screening CVs; giving peer feedback; choosing between suppliers; predicting an election result by judgement). A multiple-choice question is not evaluating_classifying just because the answers are listed: label the work needed to find the right one (a maths question with four options is analytical_problem_solving)",
+     "since": "v1"
+    },
+    {
+     "code": "thinking_creatively",
+     "label": "Thinking creatively",
+     "definition": "developing new ideas, concepts, designs or artistic work, where originality is the aim and many different answers are fine; includes texts in which the idea counts more than the craft, such as stories, slogans and titles, and generating ideas for a business problem (brainstorming product ideas; finding a slogan; writing a short story; sketching a logo; designing a user interface). Choosing and justifying one solution is analytical_problem_solving",
+     "since": "v1"
+    },
+    {
+     "code": "planning",
+     "label": "Planning",
+     "definition": "arranging steps, time or resources in advance to reach a given goal, where the product is a plan; includes scheduling (drawing up a project plan; scheduling shifts; planning an event; preparing a lesson plan; allocating a budget across tasks). A decision on how much to buy, order or invest is analytical_problem_solving, also when it is repeated over several rounds",
+     "since": "v1"
+    },
+    {
+     "code": "customer_interaction",
+     "label": "Customer interaction",
+     "definition": "serving or dealing with customers, clients or other outside parties in a live, two-way exchange (answering support chats; taking calls in a call centre; selling in a shop; handling a complaint in conversation; negotiating with a supplier)",
+     "since": "v1"
+    },
+    {
+     "code": "physical_manual_tasks",
+     "label": "Physical & manual tasks",
+     "definition": "bodily work or handling objects, materials or equipment, where the physical activity is the core of the work (assembling components; operating machinery; delivering goods; hands-on patient care)",
+     "since": "v1"
+    },
+    {
+     "code": "other",
+     "label": "Other",
+     "definition": "a single task that none of the labels above fits; the paper's own term is required in `proposed` (teaching in conversation; internal meetings; data entry; filling in administrative forms). Bundles, general work and entries that are not tasks are never other",
+     "since": "v1"
+    }
+   ],
+   "ev": "value",
+   "conf": null,
+   "open": false,
+   "required": false,
+   "filled": "code",
+   "qg": null,
+   "columns": null,
+   "derive_from": null,
    "hidden": false
   },
   {
@@ -2542,43 +2684,64 @@
    "level": "arm",
    "type": "enum",
    "label": "AI role",
-   "help": "how the AI took part in the work in this arm; none for a no-AI reference arm",
+   "help": "how the work was divided between the person and the AI in this arm, one code: the person asks the AI on demand (open_ended_assistance); the AI drafts and the person edits (human_review); the person produces and the AI gives feedback (ai_review); the AI recommends and the person decides (ai_advice); the AI prepares the inputs the person works from (ai_prepares_inputs); the AI acts and the person oversees (ai_acts_human_oversees, the agentic case); the AI is the other party (ai_as_counterpart); the AI alone, no person (ai_only); none for a no-AI reference arm. Whether use was required or optional is ai_use_required, not a role",
    "sheet": "AI role",
    "options": [
     {
      "code": "open_ended_assistance",
      "label": "Open-ended assistance",
-     "definition": "the human has open-ended access and uses it however they like; a general-purpose chatbot or agent is open_ended_assistance",
+     "definition": "the person does the work and may ask the AI anything, as often as they like: a chatbot, a coding assistant in the editor, a general-purpose model with free access",
      "notes": "How was AI used to solve the task?",
      "since": "v1"
     },
     {
      "code": "ai_review",
      "label": "AI review",
-     "definition": "The human produces the work and AI provides feedback.",
+     "definition": "the person produces the work and the AI reviews it: feedback, corrections, suggestions on a draft, automated grading the person sees",
      "notes": "",
      "since": "v1"
     },
     {
      "code": "ai_advice",
      "label": "AI advice",
-     "definition": "AI gives a recommendation like a prediction or a label but human makes decision. E.g. radiology image classification or algorithmic hiring",
+     "definition": "the AI gives a recommendation, prediction, label or ranking and the person makes the decision: decision support, suggested categories, pre-generated advice shown before the choice",
      "notes": "",
      "since": "v1"
     },
     {
      "code": "human_review",
      "label": "Human review",
-     "definition": "AI produces the work and the human reviews it.",
+     "definition": "the AI produces the draft or the output and the person reviews, edits or signs it: an AI scribe's note, a drafted pitch or reply the person may change, pre-generated text the person finalises",
      "notes": "",
      "since": "v1"
     },
     {
      "code": "ai_only",
      "label": "AI-only",
-     "definition": "Full delegation with human limited to prompting, guiding and giving feedback.",
+     "definition": "no person did the work in this arm: the AI's own output was produced and scored",
      "notes": "",
      "since": "v1"
+    },
+    {
+     "code": "ai_prepares_inputs",
+     "label": "AI prepares the inputs",
+     "definition": "the AI produces what the person works from, and the person does the work: a chart or document summary read before the task, retrieved or pre-filled material, a transcript; the person does not edit the AI output as the product",
+     "notes": "",
+     "since": "review-2026-11-25"
+    },
+    {
+     "code": "ai_acts_human_oversees",
+     "label": "AI acts, the person oversees",
+     "definition": "the AI carries out the task or deals with third parties on the person's behalf and the person supervises, intervenes or approves: an agent replying to customers or followers, an autonomous assistant facing patients, a workflow the AI runs with a person in the loop; is_agentic is usually true",
+     "notes": "",
+     "since": "review-2026-11-25"
+    },
+    {
+     "code": "ai_as_counterpart",
+     "label": "AI as the other party",
+     "definition": "the AI is the party the person deals with rather than a tool: a negotiation counterpart, a simulated client, patient or interviewer, a teammate the person works alongside",
+     "notes": "",
+     "since": "review-2026-11-25"
     },
     {
      "code": "none",
@@ -2606,6 +2769,46 @@
     "arm_description"
    ],
    "hidden": false
+  },
+  {
+   "field": "ai_use_required",
+   "level": "arm",
+   "type": "enum",
+   "label": "AI use required",
+   "help": "whether the people in this arm had to use the AI (assigned, mandated, built into the workflow), could use it as they chose (optional access, provisioned but not enforced), or the paper does not say; null for a no-AI reference arm. It decides what an intention-to-treat estimate means (the user, 25 Nov 2026)",
+   "sheet": null,
+   "options": [
+    {
+     "code": "required",
+     "label": "required",
+     "definition": "use was assigned or built into the task",
+     "since": "v1"
+    },
+    {
+     "code": "optional",
+     "label": "optional",
+     "definition": "access was given and use left to the person",
+     "since": "v1"
+    },
+    {
+     "code": "not_stated",
+     "label": "not stated",
+     "definition": "the paper does not say",
+     "since": "v1"
+    }
+   ],
+   "ev": "value",
+   "conf": "arm",
+   "open": false,
+   "required": false,
+   "filled": "model",
+   "qg": null,
+   "columns": null,
+   "derive_from": [
+    "arm_description",
+    "arm_notes"
+   ],
+   "hidden": true
   },
   {
    "field": "is_agentic",
@@ -4036,8 +4239,8 @@
   }
  ],
  "hashes": {
-  "split": "2b9af957a9",
-  "design": "c10c2460c9",
+  "split": "db533ee319",
+  "design": "884c340cb8",
   "claims": "de773e57b5"
  }
 }
