@@ -1970,7 +1970,7 @@ def checks_list() -> dict:
     """The checks registry: what each check reads and finds, its parameters with their types and
     defaults — what the workflow editor offers."""
     from . import checks
-    return {"checks": [{"id": cid, "label": reg.get("label"), "description": reg.get("description"), "applies_to": reg.get("applies_to") or {}, "inputs": reg.get("inputs", 1),
+    return {"checks": [{"id": cid, "label": reg.get("label"), "description": reg.get("description"), "contains": list(reg.get("contains") or []), "applies_to": reg.get("applies_to") or {}, "inputs": reg.get("inputs", 1),
                         "params": reg.get("params") or {}, "codes": reg.get("codes") or {}, "needs_companion": bool(reg.get("needs_companion"))}
                        for cid, reg in checks.REGISTRY.items()]}
 

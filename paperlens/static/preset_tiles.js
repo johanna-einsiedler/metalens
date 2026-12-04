@@ -1,5 +1,6 @@
 // The preset inventory as tiles: one card per curated preset (a preset with a card), with its
-// latest release and DOI, its authors, and counts of what was built with it. The Workflows page
+// latest release and DOI, its authors, the workflows it is a part of (Metalens only: MASEMiner's
+// menu has no Workflows), and counts of what was built with it. The Workflows page
 // shows them under the workflows ("Extraction Presets"); the Presets page of a product that
 // keeps one (MASEMiner) shows them alone. The server already filtered by brand.
 import { api } from "/static/api.js";
@@ -16,6 +17,10 @@ const kicker = (p) => p.latest
   ? `Preset · v${p.latest.number}${p.latest.doi ? ` · DOI ${esc(p.latest.doi)}` : ""}`
   : `Preset · unreleased · <code>${esc(p.schema_id || "")}</code>`;
 const counts = (c) => [n(c.datasets, "dataset"), n(c.records, "record"), n(c.papers, "paper"), n(c.dashboards, "dashboard")].join(" · ");
+const list = (xs) => (xs.length <= 2 ? xs.join(" and ") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+// "Part of the workflow X": a preset is one step of a workflow, never a thing beside it
+export const partOf = (workflows) => ((workflows || []).length
+  ? `<div class="tile-part ml-only">Part of the workflow${workflows.length === 1 ? "" : "s"} ${list(workflows.map((w) => `<a href="/workflow?id=${encodeURIComponent(w.id)}">${esc(w.title || w.id)}</a>`))}</div>` : "");
 
 export function presetTile(p) {
   return `<article class="tile${p.hidden ? " tile-hidden" : ""}"><a class="tile-a" href="/preset?id=${encodeURIComponent(p.id)}">
@@ -24,7 +29,7 @@ export function presetTile(p) {
       <h3 class="tile-h">${esc(p.title || p.id)}</h3>${kws(p.keywords)}
       <p class="tile-p clamp">${esc(p.tagline || p.description || "")}</p>
       ${(p.authors || []).length ? `<p class="tile-by">${esc(by(p.authors))}</p>` : ""}</div></a>
-    <div class="tile-foot">${counts(p.counts || { datasets: 0, records: 0, papers: 0, dashboards: 0 })}${p.mode === "import" ? " · data produced outside Metalens" : ""}</div></article>`;
+    <div class="tile-foot">${partOf(p.workflows)}${counts(p.counts || { datasets: 0, records: 0, papers: 0, dashboards: 0 })}${p.mode === "import" ? " · data produced outside Metalens" : ""}</div></article>`;
 }
 
 // fill `el` with the tiles of every curated preset this brand offers

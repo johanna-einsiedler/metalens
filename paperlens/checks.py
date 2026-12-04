@@ -8,7 +8,9 @@ or flagged.
 
 Checks are code in this repository, not user scripts: parameters are declared and typed, the
 rule itself is reviewed like any other code. Each entry says in two sentences what it checks
-(``description``): the workflow's public page shows them under the check's name.
+(``description``) and lists what it looks at, one line each (``contains``): the workflow's public
+page shows both under the check's name. A ``rules`` check has no list of its own: what it looks
+at are the rules the workflow declares.
 """
 from __future__ import annotations
 
@@ -267,12 +269,18 @@ REGISTRY: dict[str, dict] = {
     "refs": {"label": "ids referred to across the record and its paper tables exist",
              "description": "Looks up every id that one part of a paper's record uses to point at another part, for example a result row "
                             "that names its arm. An id that points at nothing is reported on the record that carries it.",
+             "contains": ["A reference to an id that the paper's record does not have.",
+                          "A reference that is not written as an id."],
              "applies_to": {"presets": "*", "unit": "entries"}, "inputs": 1,
              "params": {"refs": {"type": "table", "default": []}},
              "codes": {"dangling_ref": "error", "bad_ref": "warn"}, "fn": check_refs},
     "schema": {"label": "the declared contract, re-checked on the current values",
                "description": "Checks the stored values against what the preset declares: required fields, types, allowed options, ranges "
                               "and tables. It runs on the values as they are now, so it also covers a coder's corrections.",
+               "contains": ["A required field that is empty.",
+                            "A number field that does not hold a number, or holds one outside its declared range.",
+                            "A choice that is not among the declared options.",
+                            "A list or a table that does not have the declared shape."],
                "applies_to": {"presets": "*", "unit": "entries"}, "inputs": 1,
                "params": {"ignore": {"type": "list", "default": ["uncited_value", "uncited_row", "missing_confidence"]}},
                "fn": check_schema},
@@ -281,6 +289,13 @@ REGISTRY: dict[str, dict] = {
                                         "one coefficient, the stored number is the printed one, and stars, p-values and t-statistics fit the "
                                         "coefficient and its standard error. It also compares the number of observations stated in the sample "
                                         "description with the one printed in the table.",
+                         "contains": ["Every standard error, t-statistic, p-value or interval belongs to one coefficient, and no coefficient has two standard errors.",
+                                      "The stored number is the printed one.",
+                                      "The significance stars agree with the stated level and with the p-value.",
+                                      "A t-statistic agrees with the coefficient divided by its standard error.",
+                                      "The number of observations in the sample description is the one printed in the table.",
+                                      "Columns of one table that report different numbers of observations are noted.",
+                                      "The rows are numbered from 0 without a gap."],
                          "applies_to": {"presets": ["econ-regression-tables", "register-tables"], "unit": "entries"}, "inputs": 1,
                          "params": {"t_tolerance": {"type": "number", "default": 0.15},
                                     "star_legend": {"type": "table", "default": [[3, 0.01], [2, 0.05], [1, 0.1]]}},
@@ -293,6 +308,15 @@ REGISTRY: dict[str, dict] = {
                                          "signs and scales, intervals, p-values and significance marks that do not fit the standard error, a standard "
                                          "deviation stored as a standard error, and the same numbers entered twice. It also checks that every number "
                                          "appears in the quote it cites and that the quote is found on the page.",
+                          "contains": ["Structure: ids are unique, every row names arms that exist, every task has a reference row, and a result has one main row only.",
+                                       "Sample sizes: counts are positive, the observations are not fewer than the participants, and a row's sample is not larger than its arm.",
+                                       "Intervals and p-values: the ends of an interval are in order with the effect between them, and a p-value lies between 0 and 1.",
+                                       "Plausible values: standard errors, standard deviations and ratios are positive, a per-cent change is not printed as a proportion, the effect fits the two arms' means in size and sign, and a standardised difference is not implausibly large.",
+                                       "Statistics that must agree, within rounding: the interval, the p-value and the significance stars against the standard error, and the effect against the text it was read from.",
+                                       "Standard deviation or standard error: a value stored as one that looks like the other.",
+                                       "Means of whole-number scales: a mean that the sample size cannot produce (the GRIM test).",
+                                       "Duplicates: the same numbers entered for two estimates.",
+                                       "Quotes: every number appears in the quote it cites, and the quote is found on the page."],
                           "applies_to": {"presets": ["genai-work-extraction", "genai-work-extraction-evidence", "genai-work-extraction-labels",
                                                      "genai-work-extraction-values"], "unit": "entries"},
                           "inputs": 1, "params": {}, "codes": GENAI_CODES, "fn": check_genai_record},
@@ -302,6 +326,15 @@ REGISTRY: dict[str, dict] = {
                                          "whether every source is found among the transcribed tables and figures, gaps and duplicates among the "
                                          "estimands and estimates, and the statistics against each other. It also reports every field on which the "
                                          "repeated readings of a paper disagree.",
+                          "contains": ["Everything the record checks cover, on the record put together from the readings.",
+                                       "Sources: the table or figure, the row and the column that an estimate names are found in the transcription, on the stated page, and the cell holds the stated number.",
+                                       "Coverage: every estimand has an estimate and a main result, every estimate belongs to an estimand, and the rows and columns of a cited table that no estimate uses are listed.",
+                                       "Duplicates: two estimates read from the same cell, or the same numbers under two estimands.",
+                                       "Statistics that must agree: the interval, the p-value, the stars and the t-statistic against the standard error, and the stored standard error and number of observations against the table's own.",
+                                       "Standard deviation or standard error: a ± without a label, and brackets read as the wrong one of the two.",
+                                       "The sign of an estimate against the sentence that states it.",
+                                       "Categories: a value outside the allowed options, or “other” without a proposed term.",
+                                       "Readings: every field on which the repeated readings of a paper disagree, and what their majority settled or could not settle."],
                           "inputs": 4, "params": {}, "codes": GENAI_PASS_CODES, "fn": lambda inputs, params: _genai_passes(inputs, params),
                           "source": "paperlens.chains.genai_work.passes_check:check_genai_passes"},   # the function behind the deferring lambda
     "rules": {"label": "rules the workflow declares over the preset's fields: comparisons, ranges, patterns, sums across a table",
@@ -315,6 +348,8 @@ REGISTRY: dict[str, dict] = {
                          "description": "Compares the point estimate each claim cites with the coefficient cells of the same paper's transcribed "
                                         "regression tables. An estimate that matches no cell of its column is an error; a cited table or figure "
                                         "that matches no column is a warning.",
+                         "contains": ["A cited estimate that equals no coefficient cell of its column (an error).",
+                                      "A cited table or figure that no transcribed column matches (a warning)."],
                          "applies_to": {"presets": ["register-claims"], "unit": "results", "companion": ["register-tables", "econ-regression-tables"]},
                          "inputs": 1, "needs_companion": True, "params": {},
                          "codes": {"estimate_mismatch": "error", "exhibit_unlinked": "warn"},
@@ -361,6 +396,15 @@ def validate_step(st: dict, at: str, E, W, *, presets_of: dict[str, dict | None]
         pspec = presets_of.get(over[0]) if over else None
         for e in _rules.validate(params.get("rules", []), pspec):
             E(f"{at}.params.rules{e}" if e.startswith("[") else f"{at}.params.rules: {e}")
+
+
+def contains(st: dict) -> list[str]:
+    """What a check step looks at, one line each: the registered check's list; for a ``rules``
+    check the workflow's own rules, each by what it says of itself (else its code)."""
+    reg = REGISTRY.get(st.get("check")) or {}
+    if st.get("check") == "rules":
+        return [str(r.get("message") or r.get("code")) for r in ((st.get("params") or {}).get("rules") or []) if isinstance(r, dict) and (r.get("message") or r.get("code"))]
+    return list(reg.get("contains") or [])
 
 
 def params_for(st: dict) -> dict:

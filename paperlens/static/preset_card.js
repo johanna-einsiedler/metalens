@@ -88,6 +88,7 @@ function render() {
 
   body.innerHTML = `
     <div class="ds-head"><div><h1>${esc(c.title)}</h1>${c.tagline ? `<p class="lede">${esc(c.tagline)}</p>` : ""}
+      ${(c.workflows || []).length ? `<p class="pc-partof ml-only">An extraction preset, part of the workflow${c.workflows.length === 1 ? "" : "s"} ${c.workflows.map((w) => `<a href="/workflow?id=${encodeURIComponent(w.id)}">${esc(w.title || w.id)}</a>`).join(", ")}.</p>` : ""}
       ${authors ? `<p class="pc-authors">${authors}</p>` : ""}${kws}<div class="pc-badges">${badges}</div></div>
       <div class="pc-actions">${actions}</div></div>
     ${citeTop(c)}

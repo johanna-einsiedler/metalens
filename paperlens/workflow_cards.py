@@ -34,6 +34,19 @@ def listed(brand: brands.Brand | None = None) -> dict[str, dict]:
     return {wid: spec for wid, spec in card_workflows(brand).items() if not (spec.get("meta") or {}).get("hidden")}
 
 
+def by_preset(brand: brands.Brand | None = None) -> dict[str, list[dict]]:
+    """The listed workflows each preset is a part of — ``{preset id: [{id, title}]}``, a renamed
+    preset under its current id: a workflow runs a preset in an extract step, or writes its
+    documents under it in a compute step."""
+    from . import presets
+    out: dict[str, list[dict]] = {}
+    for wid, spec in listed(brand).items():
+        item = {"id": wid, "title": (spec.get("meta") or {}).get("title") or wid}
+        for pid in dict.fromkeys(presets.resolve_id(ws.preset_base(pin)) for _step, pin in ws.pins(spec)):
+            out.setdefault(pid, []).append(item)
+    return out
+
+
 def card_url(workflow_id: str) -> str:
     return f"{brands.public_url()}/workflow?id={workflow_id}"
 
@@ -116,7 +129,8 @@ def _steps(conn: psycopg.Connection, spec: dict) -> list[dict]:
             codes = dict(reg.get("codes") or {})
             if st.get("check") == "rules":                         # the rules' own codes and severities
                 codes.update({r["code"]: r.get("severity", "error") for r in ((st.get("params") or {}).get("rules") or []) if isinstance(r, dict) and isinstance(r.get("code"), str)})
-            item["check_info"] = {"label": reg.get("label"), "description": reg.get("description"), "codes": codes, "needs_companion": bool(reg.get("needs_companion"))}
+            item["check_info"] = {"label": reg.get("label"), "description": reg.get("description"), "contains": checks.contains(st),
+                                  "codes": codes, "needs_companion": bool(reg.get("needs_companion"))}
         if (st.get("input") or {}).get("previous"):
             item["reads"] = list(st["input"]["previous"])
         out.append(item)
