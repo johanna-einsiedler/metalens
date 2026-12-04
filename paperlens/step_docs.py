@@ -292,7 +292,8 @@ def _other(st: dict, name) -> dict:
         gate = [name(g) for g in st.get("gate") or []]
         how = ["A release freezes the data as it is, under a version number."]
         if gate:
-            how.append(f"It waits until {_join(gate)} {'is' if len(gate) == 1 else 'are'} up to date and every review among them is done.")
+            how.append(f"It waits until {gate[0]} is up to date and its reviews are done." if len(gate) == 1
+                       else f"It waits until {_join(gate)} are up to date and every review among them is done.")
     elif kind == "vocabulary":
         how = [f"A model call proposes concepts for the distinct values of {st.get('column') or 'a column'}.",
                "The owner reviews and commits them; from then on every value is mapped to its concept by a fixed rule."]
@@ -304,7 +305,7 @@ def _other(st: dict, name) -> dict:
                "The printed coefficient must agree; where it does not, the claim is marked for the reviewer."]
     elif kind == "loop":
         until = (st.get("until") or {}).get("check")
-        how = [f"After {_join([name(s) for s in st.get('steps') or []]) or 'its steps'} ran, the check {name(until) if until else ''} is read again.".replace("  ", " "),
+        how = [f"After {_join([name(s) for s in st.get('steps') or []]) or 'its steps'} ran, the findings of {name(until) if until else 'its check'} are read.",
                f"For the papers it still finds problems in, the extraction runs again with the findings added to the prompt, at most {st.get('max_iterations') or 1} times."]
     else:
         how = []
