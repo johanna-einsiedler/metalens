@@ -1,8 +1,8 @@
 """A step of a workflow explained (``step_docs``): what it does, how it works, the prompt it
 sends and the Python it runs, read from the declaration and the registries; the endpoint the
 workflow's page calls when a step of its diagram is clicked; the checks' two-sentence
-descriptions; the Presets page as a section of the Workflows page on Metalens. Skips without
-Postgres."""
+descriptions and the list of what each looks at; the Presets page as a section of the Workflows
+page on Metalens, each preset naming the workflow it is part of. Skips without Postgres."""
 from __future__ import annotations
 
 import os
@@ -18,7 +18,7 @@ for p in (_ROOT, _HERE):
 from test_coders import _account
 from test_workflows import _skip
 
-from paperlens import app as appmod, checks, records, step_docs, workflows
+from paperlens import app as appmod, brands, checks, records, step_docs, workflow_cards, workflows
 
 SRC = "https://github.com/johanna-einsiedler/metalens"
 
@@ -39,6 +39,39 @@ def test_every_registered_check_says_what_it_checks_in_two_sentences() -> None:
         assert isinstance(text, str) and text.strip(), cid
         assert len(re.findall(r"[.!?](?:\s|$)", text)) == 2, (cid, text)                 # two sentences, no more
         assert step_docs.check_callable(reg) is not None and step_docs.check_callable(reg).__name__ != "<lambda>", cid
+
+
+def test_every_registered_check_lists_what_it_looks_at() -> None:
+    for cid, reg in checks.REGISTRY.items():
+        if cid == "rules":                                                               # a rules check has no list of its own: it lists the workflow's rules
+            continue
+        items = reg.get("contains")
+        assert isinstance(items, list) and len(items) >= 2, cid
+        assert all(isinstance(x, str) and x.strip() and x.endswith(".") for x in items), (cid, items)
+        assert checks.contains({"kind": "check", "check": cid}) == items
+    own = {"kind": "check", "check": "rules", "params": {"rules": [{"code": "n_pos", "message": "The sample size is positive."}, {"code": "enough_cells"}, "junk"]}}
+    assert checks.contains(own) == ["The sample size is positive.", "enough_cells"]      # each rule by what it says of itself, else by its code
+    assert checks.contains({"kind": "check", "check": "rules"}) == [] and checks.contains({"kind": "check", "check": "nope"}) == []
+
+
+def test_a_preset_names_the_listed_workflows_it_is_part_of() -> None:
+    _skip()
+    part = workflow_cards.by_preset(brands.METALENS)
+    assert part["genai-work-extraction"] == [{"id": "genai-work-chain", "title": "GenAI at work — Experiments"}]
+    shown = set(workflow_cards.listed(brands.METALENS))
+    assert part and all(w["id"] in shown for ws_ in part.values() for w in ws_)           # a hidden workflow is never named
+    assert all(len({w["id"] for w in ws_}) == len(ws_) for ws_ in part.values())           # and none twice, however many of its steps run the preset
+    c = _client()
+    cards = {x["id"]: x for x in c.get("/api/presets/cards").json()["cards"]}
+    assert cards["masem-direct"]["workflows"] == [{"id": "masem", "title": "MASEMiner direct information"}]
+    assert all(x["workflows"] == part[x["id"]] and x["workflows"] for x in cards.values())  # every preset with a card is part of a listed workflow
+    assert c.get("/api/presets/econ-regression-tables/card").json()["workflows"] == part["econ-regression-tables"]
+    static = os.path.join(_ROOT, "paperlens", "static")
+    tiles = open(os.path.join(static, "preset_tiles.js"), encoding="utf-8").read()
+    page = open(os.path.join(static, "preset_card.js"), encoding="utf-8").read()
+    assert "Part of the workflow" in tiles and "ml-only" in tiles                         # said on every tile, on Metalens only: MASEMiner has no Workflows page
+    assert "part of the workflow" in page and "ml-only" in page
+    assert "one part of a workflow" in c.get("/workflows").text
 
 
 def test_a_chain_step_is_explained_with_its_prompts_and_its_python() -> None:
@@ -104,7 +137,12 @@ def test_the_endpoint_answers_for_the_workflows_the_card_answers_for() -> None:
     card = c.get("/api/workflows/genai-work-chain/card").json()
     info = next(s for s in card["steps"] if s["id"] == "record")["check_info"]
     assert info["description"] == checks.REGISTRY["genai-work-record"]["description"] and info["codes"]
-    assert all(x.get("description") for x in c.get("/api/checks").json()["checks"])
+    assert info["contains"] == checks.REGISTRY["genai-work-record"]["contains"]            # the card's Checks section lists what the check looks at
+    assert c.get("/api/workflows/genai-work-chain/steps/record").json()["contains"] == info["contains"]    # and so does the step's panel
+    assert "contains" not in d                                                             # a step that is no check has no such list
+    listing = {x["id"]: x for x in c.get("/api/checks").json()["checks"]}
+    assert all(x.get("description") for x in listing.values())
+    assert listing["schema"]["contains"] == checks.REGISTRY["schema"]["contains"] and listing["rules"]["contains"] == []
     # a user's private workflow: its owner reads a step, nobody else does
     owner, _uid, _ = _account("sd-owner")
     other, _oid, _ = _account("sd-other")
@@ -117,6 +155,7 @@ def test_the_endpoint_answers_for_the_workflows_the_card_answers_for() -> None:
     wid = made.json()["id"]
     mine = owner.get(f"/api/workflows/{wid}/steps/plaus")
     assert mine.status_code == 200 and mine.json()["rules"][0]["code"] == "enough_cells" and mine.json()["what"] == checks.REGISTRY["rules"]["description"]
+    assert mine.json()["contains"] == ["enough_cells"]                                     # a rules check lists the workflow's own rules
     assert other.get(f"/api/workflows/{wid}/steps/plaus").status_code == 404 and c.get(f"/api/workflows/{wid}/steps/plaus").status_code == 404
 
 
@@ -133,3 +172,12 @@ def test_metalens_shows_the_presets_under_the_workflows_and_maseminer_keeps_its_
     assert [n["href"] for n in c.get("/api/brand", headers={"host": "maseminer.metalens.tech"}).json()["nav_shared"]] == ["/presets"]
     js = open(os.path.join(_ROOT, "paperlens", "static", "workflow.js"), encoding="utf-8").read()
     assert "workflowStepDoc" in js and "wc-steps" not in js                                   # the page explains a step on a click; the long list is gone
+    assert "wc-check-list" in js and "What it checks" in js                                   # a check's fold and a check step's panel list what it looks at
+
+
+def test_the_genai_workflow_names_its_three_authors_and_keeps_its_contract() -> None:
+    _skip()
+    card = _client().get("/api/workflows/genai-work-chain/card").json()
+    assert card["title"] == "GenAI at work — Experiments"
+    assert [(a["family"], a["given"]) for a in card["authors"]] == [("Einsiedler", "Johanna"), ("del Rio Chanona", "Maria"), ("Teutloff", "Ole")]
+    assert card["contract"] == "genai-work-chain@a71197e0"                                    # a title and authors are no part of the contract
