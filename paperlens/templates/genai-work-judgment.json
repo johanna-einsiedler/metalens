@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "genai-work-judgment",
-  "version": 1,
+  "version": 2,
   "meta": {
     "title": "GenAI at work — judgment",
     "tagline": "A blind judgment of the study's design and of the extraction's units, then the abstract's sentences against their units.",
@@ -17,6 +17,8 @@
   "blind": {
     "fields": [
       "task_label",
+      "entry_type",
+      "task_label_components",
       "soc_major_group",
       "task_structure",
       "task_embodiment",
@@ -295,13 +297,27 @@
           "stack": true,
           "questions": [
             {
+              "name": "entry_type",
+              "type": "enum",
+              "label": "Task type",
+              "help": "single_task = one kind of work; bundle = several kinds of work done and reported as one piece; general_work = the participants' ordinary work over a period; any other value = the entry is no task the participants did",
+              "options_from": "entry_type",
+              "required": true
+            },
+            {
               "name": "category",
               "type": "enum",
               "label": "Category",
-              "help": "the category the core activity falls in; type the paper's own term when none fits",
+              "help": "for a single task: the category the core activity falls in; type the paper's own term when none fits. Leave it empty for a bundle, for general work and for an entry that is no task",
               "options_from": "task_label",
-              "allow_other": true,
-              "required": true
+              "allow_other": true
+            },
+            {
+              "name": "components",
+              "type": "multi",
+              "label": "Parts of a bundle",
+              "help": "for a bundle or general work: the categories of its parts, the largest first, at most three",
+              "options_from": "task_label_components"
             },
             {
               "name": "verdict",

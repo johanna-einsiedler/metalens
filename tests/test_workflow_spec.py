@@ -42,7 +42,7 @@ LEGACY = {
     ],
 }
 BUNDLED_IDS = {"econ": "econ@4172cd45", "econ-claims": "econ-claims@45c8b5b5", "econ-regressions": "econ-regressions@38ba679e",
-               "genai-work": "genai-work@861f2667", "genai-work-chain": "genai-work-chain@8bfcbee6", "masem": "masem@d13605f1"}
+               "genai-work": "genai-work@acb4316e", "genai-work-chain": "genai-work-chain@a71197e0", "masem": "masem@d13605f1"}
 
 
 def _errors(mutate) -> list[str]:

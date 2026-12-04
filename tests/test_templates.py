@@ -52,7 +52,7 @@ def _view() -> dict:
                                                    {"_rid": "o2", "estimand_id": "E3", "subgroup": "novices"}, {"_rid": "o3", "estimand_id": "E4", "subgroup": None}],
                                "evidence_items": [{"_rid": "o0", "n": 1, "page": 1, "kind": "passage", "text": "N = 120 workers", "bears_on": ["task_label", "task_name"]}]},
             "records": [{"id": "r1", "entry_index": 0, "verification_status": "unverified", "confidence": {"task": {"level": "high"}},
-                         "field_values": {"task_id": "T1", "task_name": "Write 3 memos", "task_label": "writing",
+                         "field_values": {"task_id": "T1", "task_name": "Write 3 memos", "task_label": "writing_editing",
                                           "arms": [{"_rid": "o0", "arm_id": "C", "arm_label": "no AI", "is_baseline": True, "control_type": "no_ai_concurrent"},
                                                    {"_rid": "o1", "arm_id": "T", "arm_label": "GPT-4", "is_baseline": False, "ai_role": "assistant"}]}}],
             "evidence": [{"record_id": "r1", "entry_index": 0, "page": 2, "field_path": "tasks[0].task_label", "snippet": "a writing task"},
@@ -105,7 +105,7 @@ def test_the_good_template_normalizes_validates_and_hashes_what_it_asks() -> Non
     res = tp.resolved(tpl, EXT)
     cat = res["stages"][0]["blocks"][1]["questions"][0]
     assert cat["options"] and all({"value", "label"} <= set(o) for o in cat["options"]) and "options_from" not in cat
-    assert any(o["value"] == "writing" for o in cat["options"]) and res["template_id"] == tid
+    assert any(o["value"] == "writing_editing" for o in cat["options"]) and res["template_id"] == tid
     assert res["stages"][0]["blocks"][3]["unit_kind"] == "distinct" and res["stages"][0]["blocks"][3]["unit_label"] == "subgroup"
 
 
@@ -236,16 +236,16 @@ def test_the_projection_blinds_masks_and_keeps_what_the_blocks_show() -> None:
     # without blind or masks the view is left alone
     plain = {"format": 1, "id": "plain", "meta": {"title": "P"}, "for": "genai-work-extraction", "stages": [{"id": "s", "label": "S", "blocks": [{"unit": "entries", "show": ["task_name"]}]}]}
     v2 = tp.project(_view(), tp.normalize(plain), EXT)
-    assert v2["records"][0]["field_values"]["task_label"] == "writing" and v2["paper_metadata"]["summary"] == "A secret 42" and v2["template"]["blind"] is False
+    assert v2["records"][0]["field_values"]["task_label"] == "writing_editing" and v2["paper_metadata"]["summary"] == "A secret 42" and v2["template"]["blind"] is False
 
 
 def test_answers_are_checked_against_the_questions_and_completeness_counts_what_is_owed() -> None:
     tpl = tp.normalize(copy.deepcopy(GOOD)); view = _view()
     tp.validate_answers(tpl, EXT, "", {"fine": "yes"}, has_record=False)
-    tp.validate_answers(tpl, EXT, "", {"category": "writing", "note": None}, has_record=True)
+    tp.validate_answers(tpl, EXT, "", {"category": "writing_editing", "note": None}, has_record=True)
     tp.validate_answers(tpl, EXT, "", {"category": "something else"}, has_record=True)             # allow_other
     tp.validate_answers(tpl, EXT, "arms#o1", {"verdict": "ok"}, has_record=True)
-    tp.validate_answers(tpl, EXT, "entries#+c1", {"task_name": "A task the list lacks", "category": "writing"}, has_record=True)
+    tp.validate_answers(tpl, EXT, "entries#+c1", {"task_name": "A task the list lacks", "category": "writing_editing"}, has_record=True)
     for key, vals, rec, needle in (("", {"fine": "maybe"}, False, "not an option"), ("", {"zzz": 1}, False, "not a question"),
                                    ("claims#o0", {"verdict": "unit_right"}, True, "no unit"), ("arms#o1", {"verdict": 3}, True, "not an option"),
                                    ("", {}, False, "must be an object")):
@@ -257,7 +257,7 @@ def test_answers_are_checked_against_the_questions_and_completeness_counts_what_
     c = tp.completeness(tpl, view, EXT, {})
     assert c["required"] == 4 and c["complete"] is False
     assert {(m["unit"], m["question"], m["record_id"]) for m in c["missing"]} == {("", "fine", None), ("", "category", "r1"), ("arms#o1", "verdict", "r1"), ("claims#o0", "verdict", None)}
-    answers = {"paper": {"": {"fine": "yes"}, "claims#o0": {"verdict": "unit_right"}}, "records": {"r1": {"": {"category": "writing"}, "arms#o1": {"verdict": "ok"}}}}
+    answers = {"paper": {"": {"fine": "yes"}, "claims#o0": {"verdict": "unit_right"}}, "records": {"r1": {"": {"category": "writing_editing"}, "arms#o1": {"verdict": "ok"}}}}
     assert tp.completeness(tpl, view, EXT, answers)["complete"] is True
     # a unit the coder added owes its required questions too
     answers["records"]["r1"]["entries#+c1"] = {"task_name": "another"}
@@ -268,7 +268,7 @@ def test_answers_are_checked_against_the_questions_and_completeness_counts_what_
 
 def test_a_review_step_may_name_a_template_for_the_preset_it_reads() -> None:
     spec = ws.normalize({"format": 1, "id": "tasked", "meta": {"title": "Tasked"},
-                         "steps": [{"id": "extraction", "kind": "extract", "preset": "genai-work-extraction@ddf3b7fd", "source": "supplied"},
+                         "steps": [{"id": "extraction", "kind": "extract", "preset": "genai-work-extraction@004dc159", "source": "supplied"},
                                    {"id": "judgment", "kind": "review", "over": ["extraction"], "template": "genai-work-judgment", "mode": "all", "unit": "paper", "coders": 2}]})
     assert ws.validate(spec)[0] == []
     assert ws.review_of(spec["steps"][1])["template"] == "genai-work-judgment"
