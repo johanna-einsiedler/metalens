@@ -96,8 +96,10 @@ the editor and is saved like any other. Nothing is stamped by a proposal.
 | `claims-vs-tables` | `register-claims`, needs the dataset's companion | a cited estimate no coefficient cell of the resolved column equals (`estimate_mismatch`), a cited exhibit no column matches (`exhibit_unlinked`) |
 
 Each check says in two sentences what it checks (`description` in `checks.REGISTRY`, also in
-`GET /api/checks` and a card's `check_info`): the workflow's page shows them, one fold per check
-step.
+`GET /api/checks` and a card's `check_info`) and lists what it looks at, one line each
+(`contains`, written for a reader, not the codes; a `rules` check lists the workflow's own rules,
+each by its `message`, else its code — `checks.contains(step)`): the workflow's page shows both,
+one fold per check step.
 
 Findings reach the reviewer on the card ("✗ 2 check findings — regression-cells: …"), on the cell
 each one names, and in the "check findings first" order of the entries; the Workflow panel links
@@ -856,11 +858,16 @@ the Python is the function a pass, a matcher, a compute or a check registers, fo
 functions of the same file it uses, with a link to the file in the repository. A step that makes
 no model call shows no prompt (a supplied extract step among them), and a preset the viewer may
 not read shows none either. The page has no generated list of steps any more. Its Checks section
-has one line per check step; a click opens the check's description.
+has one line per check step; a click opens the check's description and, as bullet points, what it
+looks at. A check step's panel has the same list ("What it checks").
 
 The curated presets have no menu entry of their own on Metalens: they are the *Extraction
 Presets* section of `/workflows`, and `/presets` leads there. MASEMiner, whose menu has no
-Workflows entry, keeps its Presets page.
+Workflows entry, keeps its Presets page. A preset is one part of a workflow, and the pages say
+so: the section's text, a line on every tile ("Part of the workflow …") and one under the title
+of a preset's own page name the listed workflows that run the preset, each a link
+(`workflow_cards.by_preset`, `workflows` on a preset card: the workflows whose extract or compute
+steps pin the preset; a hidden workflow is not named). The lines are Metalens-only (`ml-only`).
 
 The economics files — `econ*.json` with their cards, and the presets `econ-regression-tables`,
 `register-claims` and `register-tables` — are rendered from the Robustness-at-Scale project's

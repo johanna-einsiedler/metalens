@@ -68,6 +68,19 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   placement, notes, some settled cells); the headline picks agree for 166 of the 168 papers of the project's
   release of 4 December.
 
+### The checks list what they look at; a preset names its workflow; the GenAI workflow is *GenAI at work — Experiments*
+
+- Every registered check lists what it looks at, one line each (`contains` in `checks.REGISTRY`, in
+  `GET /api/checks`, a card's `check_info` and a check step's explanation): on a workflow's page the fold of a
+  check shows its two sentences and the list as bullet points, and a click on a check step shows the same list
+  ("What it checks"). A `rules` check lists the workflow's own rules, each by its message, else its code.
+- A preset is shown as a part of a workflow. A preset card carries `workflows`, the listed workflows whose steps
+  run it (`workflow_cards.by_preset`); every tile of the *Extraction Presets* section says "Part of the workflow
+  …" with a link, a preset's own page says it under the title, and the section's text explains it. Metalens only:
+  MASEMiner's Presets page is unchanged.
+- `genai-work-chain` is titled *GenAI at work — Experiments*, with Maria del Rio Chanona and Ole Teutloff as
+  co-authors and a new introduction on its page. Its steps, and so its contract (`@a71197e0`), are unchanged.
+
 ### The Workflows page shows pictures and one sentence; step icons; the economics workflow reads the paper only
 
 - A tile on the Workflows page has a picture, like a preset's: on the left what the workflow makes of a paper,

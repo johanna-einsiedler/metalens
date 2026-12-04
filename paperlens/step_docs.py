@@ -223,7 +223,7 @@ def _check(st: dict, name, source_url) -> dict:
     how += [s for s in [_settings(st.get("params"))] if s]
     fn = check_callable(reg) if reg else None
     src = _source(fn, f"Python: {st.get('check')}", source_url=source_url) if fn else None
-    out = {"what": check_text(st), "how": how, "prompts": [], "code": [src] if src else [], "preset": None}
+    out = {"what": check_text(st), "contains": checks.contains(st), "how": how, "prompts": [], "code": [src] if src else [], "preset": None}
     rules = (st.get("params") or {}).get("rules") if st.get("check") == "rules" else None
     if rules:
         out["rules"] = rules
@@ -314,7 +314,8 @@ def _other(st: dict, name) -> dict:
 
 def describe(conn: psycopg.Connection, spec: dict, step_id: str, *, can_read_preset=None, source_url: str | None = None) -> dict | None:
     """``{id, kind, label, what, how: [sentence], prompts: [{title, note, text}], code: [{title,
-    name, note, file, line, source, url}], preset: {id, pin, title, url} | None, rules?}`` for one
+    name, note, file, line, source, url}], preset: {id, pin, title, url} | None, contains?, rules?}``
+    (``contains``: what a check looks at, one line each) for one
     step of ``spec``; None when it has no such step. ``can_read_preset(preset_id)`` says whether
     the viewer may read a preset (a private personal preset shows no prompt); ``source_url`` is
     the repository the code links point into."""

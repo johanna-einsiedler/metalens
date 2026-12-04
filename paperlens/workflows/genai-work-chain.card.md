@@ -1,8 +1,6 @@
 ## Introduction
 
-The GenAI-at-work review extracts, from every included paper, what the paper reports about generative AI and work: the study's design, the units of its estimates — tasks, arms, outcomes, subgroups, horizons — the estimates themselves, read from the paper's exhibits, and the claims of its abstract mapped to the estimates that support them. In this workflow the extraction runs inside Metalens: the same prompts the review project ran locally, as pass steps over the uploaded PDF, the same deterministic code assembling and checking the record, and the same three validation tasks over it.
-
-A pass is registered code that runs once per paper, may call the model, reads the page-marked text and the outputs of the earlier passes of the same paper, and returns one JSON object. Its prompt files pin it: a change to a prompt or a schema is a new pin and a new version of the workflow. Four passes are read more than once, and a matcher folds the readings into the one the later passes read.
+The GenAI-at-work review extracts (1) the study's design, (2) the units of its estimates — tasks, arms, outcomes, subgroups, horizons, (3) the estimates themselves, read from the paper's exhibits, and (4) the claims of its abstract mapped to the estimates that support them. Afterwards it runs a set of deterministic checks and prepares (1) flagged papers and (2) a random subsample of the overall papers for human review.
 
 ## Steps
 

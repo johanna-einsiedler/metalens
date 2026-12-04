@@ -57,6 +57,7 @@ function stepDocHtml(d) {
   return `<div class="ds-card wc-doc-box"><div class="wc-doc-head">${stepIcon(d.kind)} <b>${esc(d.label)}</b> <span class="wc-doc-kind">${esc(KIND[d.kind] || d.kind)}</span>
       <button type="button" class="wc-doc-x" id="wc-doc-x" title="close" aria-label="close">✕</button></div>
     ${d.what ? `<h4>What it does</h4><p>${esc(d.what)}</p>` : ""}
+    ${(d.contains || []).length ? `<h4>What it checks</h4><ul class="wc-how">${d.contains.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${(d.how || []).length ? `<h4>How it works</h4><ul class="wc-how">${d.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
     ${d.preset ? `<p class="wc-doc-preset">Preset: <a href="${esc(d.preset.url)}">${esc(d.preset.title)}</a></p>` : ""}
     ${prompts}${code}${rules}</div>`;
@@ -88,13 +89,14 @@ async function showStep(sid) {
   if (STEP === sid && top > window.innerHeight * 0.75) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: "smooth" });
 }
 
-// the checks, one line each; a click opens what the check does, in two sentences
+// the checks, one line each; a click opens what the check does, in two sentences, and under them
+// what it looks at, one bullet each
 function checksHtml(c) {
   const rows = (c.steps || []).filter((s) => s.kind === "check" && s.check_info);
   if (!rows.length) return `<p class="muted">This workflow declares no deterministic check.</p>`;
   return rows.map((s) => {
-    const own = s.check === "rules" ? Object.keys(s.check_info.codes || {}) : [];          // a rules check: the workflow's own rules
-    return fold(`<b>${esc(s.label || s.id)}</b>`, `<p class="wc-check-p">${esc(s.check_info.description || s.check_info.label || "")}</p>${own.length ? `<p class="wc-check-p muted">Rules: ${own.map((k) => `<code>${esc(k)}</code>`).join(", ")}</p>` : ""}`);
+    const list = s.check_info.contains || [];
+    return fold(`<b>${esc(s.label || s.id)}</b>`, `<p class="wc-check-p">${esc(s.check_info.description || s.check_info.label || "")}</p>${list.length ? `<ul class="wc-check-list">${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`);
   }).join("");
 }
 
