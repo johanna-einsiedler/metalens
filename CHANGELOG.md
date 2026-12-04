@@ -32,6 +32,24 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   their own yet, so the workflow cannot be run from a PDF alone inside Metalens.
 - `scripts/masem_only.py` drops the pictures of the workflows the MASEMiner pages never list.
 
+### A step explains itself on a click; the presets move under the workflows
+
+- On a workflow's page, a click on a step of the diagram opens what the step does and how it works, written in
+  sentences from its declaration: what it reads, whether a model is called and how often, what a check's finding or
+  a review holds. Under it, each folded: the prompts it sends (a live extract step's preset prompt, a pass's prompt
+  files, a derive step's model calls) and its Python (the function a pass, a matcher, a compute or a check registers,
+  followed by the functions of the same file it uses, with a link to the file in the repository). New:
+  `paperlens/step_docs.py`, `GET /api/workflows/{id}/steps/{step}`. A box of the diagram no longer opens the preset's
+  page; the panel links to it.
+- The generated list of steps under the diagram is gone (kind, registered code, pins and matchers per step). What a
+  workflow's card says about its steps in its own words stays.
+- The Checks section of a workflow's page has one line per check step; a click opens two sentences on what the
+  check does. Every registered check carries them (`description` in `checks.REGISTRY`, `GET /api/checks`, a card's
+  `check_info`). The lists of finding codes are no longer on the page.
+- Metalens's menu has no *Presets* entry. The curated presets are the *Extraction Presets* section of the Workflows
+  page, under the workflows; `/presets` leads there, and *Workflows* is the active entry on a preset's and a
+  workflow's page. MASEMiner keeps its Presets page and its menu.
+
 ### The economics workflow and its tables preset take the robustness versions; the re-estimation leaves Metalens
 
 - One family of ids for the economics papers. The workflow `econ` (*Economics articles: tables and claims*,
