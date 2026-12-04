@@ -8,6 +8,34 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### The economics workflow runs from the PDF
+
+- *Economics articles: tables and claims* is now `econ-chain` (version 1, `econ-chain@6a0b387c`): add PDFs to a
+  project and Metalens reads them. Four reading steps run the Robustness-at-Scale project's own instructions,
+  unchanged, with the model chosen for the run: a table inventory (one call), the regression tables table by table
+  (one call per regression table), the stated claims (one call) and the claims mapped to regression results (one
+  call). Two deterministic steps turn the answers into the project's two linked datasets, tables and claims; the
+  headline step, the checks, the joint review and the release are as before. A paper costs three calls plus one per
+  regression table (planned at thirteen; calls not made are given back).
+- A reading step may show the model pages of the PDF as images beside the text: `ctx.call(…, pages=[…])`
+  (`providers.generate_json(images=…)`, `pdf_utils.pdf_pages_to_images`). The per-table call shows the page of the
+  table's caption and the next one, so the table is transcribed as printed, not from the text layer's reading order.
+- The answers are asked for as JSON with their schema in the instructions, not enforced by the provider: enforced,
+  the schema made the first model tried leave the regressions out or repeat a string up to the output cap. An
+  answer counts only when it holds its list (the tables, the regressions, the claims).
+- A table that cannot be read costs that table, not the paper: an answer without its list is asked for again (three
+  attempts), an answer cut by the output cap once more only, and a table that still fails is named in the paper's
+  inventory note. With no regression extracted, no claim is mapped and no call is made for it.
+- The inventory call also reads the title, authors, year, journal and DOI the paper prints, so the documents of a
+  paper that arrives as a bare PDF carry its name (what the run was told about a paper still wins).
+- The claim steps keep the project's checks: every quotation is looked for in the paper's text and its page
+  recorded, an anchor must be a sentence of the abstract, a match must name a coefficient row, two main estimates
+  of one estimand are a problem. They are in the answers (`checks`), as in the project's own files.
+- The upload route stays as `econ`, off the Workflows page (*… (uploaded results)*): a project declared on it runs
+  on, and results made outside Metalens can also be given to `econ-chain` in place of the calls.
+- The numbers on the presets' pages are the project's, measured with a model reading the PDF in one long session.
+  This workflow's own output has no recorded audit yet; its page says so.
+
 ### The GenAI-at-work chain on the review's taxonomy of December; task types in the label check; a routing given with a paper
 
 - The chain's taxonomy, prompts and schemas are the review project's of 1 December 2026, re-exported with

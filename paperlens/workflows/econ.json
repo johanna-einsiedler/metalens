@@ -3,9 +3,9 @@
   "id": "econ",
   "version": 4,
   "meta": {
-    "title": "Economics articles: tables and claims",
-    "tagline": "Extracts the regression tables and the claims of the economics papers as two linked datasets.",
-    "description": "This workflow extracts (1) all regression tables and their contents from a paper and (2) all claims made in the abstract (or, if the article has no abstract, the introduction). Subsequently, each claim is mapped first to sentences in the introduction that relate to it and then to regression results that support it.",
+    "title": "Economics articles: tables and claims (uploaded results)",
+    "tagline": "The regression tables and the claims of economics papers as two linked datasets, from results made outside Metalens and uploaded with the PDFs.",
+    "description": "The upload route of the economics workflow: the tables and the claims of each paper are transcribed outside Metalens (the project's pipeline) and uploaded into a run with the PDF; the headline step, the checks, the joint review and the release are those of 'Economics articles: tables and claims' (econ-chain), which reads the papers itself.",
     "authors": [
       {
         "family": "Einsiedler",
@@ -25,7 +25,8 @@
     "license": "CC-BY-4.0",
     "brands": [
       "metalens"
-    ]
+    ],
+    "hidden": true
   },
   "card": {
     "file": "econ.card.md"

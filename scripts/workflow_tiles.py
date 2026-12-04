@@ -5,7 +5,7 @@ paper, on the right a card with its steps as a small flow (the icons of static/s
 two lines of what comes out.
 
     python3 scripts/workflow_tiles.py            # every picture below
-    python3 scripts/workflow_tiles.py econ       # one
+    python3 scripts/workflow_tiles.py econ-chain # one
 
 A developer's tool, not part of the app: it needs Playwright with Chromium (``pip install
 playwright && playwright install chromium``) and the fonts of a Mac (Charter, Helvetica Neue,
@@ -68,18 +68,21 @@ def label(cx: float, y: float, text: str) -> str:
 
 
 def flow_econ() -> str:
-    s, y0 = 72, 246
-    xs = [478, 612, 746, 880, 1014]
-    out = [node(xs[0], 200, s, "extract"), node(xs[0], 292, s, "extract"),
-           f'<path d="M{xs[0] + s / 2},{200 + s + 3} V{292 - 3}" stroke="{ORANGE}" stroke-width="3.5" stroke-dasharray="1 7" stroke-linecap="round"/>',   # the link between the two datasets
-           arrow([(xs[0] + s + 4, 236), (xs[0] + s + 31, 236), (xs[0] + s + 31, 274), (xs[1] - 9, 274)]),
-           arrow([(xs[0] + s + 4, 328), (xs[0] + s + 31, 328), (xs[0] + s + 31, 290), (xs[1] - 9, 290)])]
-    for i, kind in enumerate(["compute", "check", "review", "release"], start=1):
+    s, m, y0 = 72, 44, 246
+    xs = [478, 634, 764, 894, 1024]
+    out = [node(xs[0] + 54 * c, 233 + 54 * r, m, "pass") for r in range(2) for c in range(2)]              # the four readings
+    out += [node(xs[1], 200, s, "extract"), node(xs[1], 292, s, "extract"),
+            f'<path d="M{xs[1] + s / 2},{200 + s + 3} V{292 - 3}" stroke="{ORANGE}" stroke-width="3.5" stroke-dasharray="1 7" stroke-linecap="round"/>',   # the link between the two datasets
+            arrow([(xs[0] + 102, 274), (xs[0] + 129, 274), (xs[0] + 129, 236), (xs[1] - 9, 236)]),
+            arrow([(xs[0] + 102, 290), (xs[0] + 129, 290), (xs[0] + 129, 328), (xs[1] - 9, 328)]),
+            arrow([(xs[1] + s + 4, 236), (xs[1] + s + 29, 236), (xs[1] + s + 29, 274), (xs[2] - 9, 274)]),
+            arrow([(xs[1] + s + 4, 328), (xs[1] + s + 29, 328), (xs[1] + s + 29, 290), (xs[2] - 9, 290)])]
+    for i, kind in ((2, "check"), (3, "review"), (4, "release")):
         out.append(node(xs[i], y0, s, kind, stack=2 if kind == "check" else 0))
-        if i > 1:
+        if i > 2:
             out.append(arrow([(xs[i - 1] + s + (18 if i == 3 else 4), 282), (xs[i] - 9, 282)]))
-    out += [label(xs[0] + s / 2, 192, "tables"), label(xs[0] + s / 2, 390, "claims")]
-    out += [label(xs[i] + s / 2, y0 + s + 26, t) for i, t in ((1, "headlines"), (2, "checks"), (3, "review"), (4, "release"))]
+    out += [label(xs[0] + 49, 360, "four readings"), label(xs[1] + s / 2, 192, "tables"), label(xs[1] + s / 2, 390, "claims")]
+    out += [label(xs[i] + s / 2, y0 + s + 26, t) for i, t in ((2, "checks"), (3, "review"), (4, "release"))]
     return "".join(out)
 
 
@@ -108,7 +111,7 @@ def flow_four() -> str:
 
 # id → (the word on the left, the flow, two lines of what comes out: (text, value, highlighted))
 TILES = {
-    "econ": ("tables & claims", flow_econ, [("Table 3, col (2)", "0.118**", False), ("claim → Table 3, col (2)", "linked", True)]),
+    "econ-chain": ("tables & claims", flow_econ, [("Table 3, col (2)", "0.118**", False), ("claim → Table 3, col (2)", "linked", True)]),
     "genai-work-chain": ("a living review", flow_chain, [("Table 2, col (1) · AI vs. none", "0.138***", False), ("read twice, matched", "agree", True)]),
     "masem": ("correlations", flow_four, [("r (ANX, DEP)", ".52", False), ("r (ANX, GAM)", ".18", True)]),
     "masem-indirect": ("factor loadings", flow_four, [("item 3 → F1", ".71", True), ("r (F1, F2)", ".34", False)]),

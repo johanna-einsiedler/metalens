@@ -1,0 +1,210 @@
+{
+  "format": 1,
+  "id": "econ-chain",
+  "version": 1,
+  "meta": {
+    "title": "Economics articles: tables and claims",
+    "tagline": "Extracts the regression tables and the claims of the economics papers as two linked datasets.",
+    "description": "This workflow extracts (1) all regression tables and their contents from a paper and (2) all claims made in the abstract (or, if the article has no abstract, the introduction). Subsequently, each claim is mapped first to sentences in the introduction that relate to it and then to regression results that support it.",
+    "authors": [
+      {
+        "family": "Einsiedler",
+        "given": "Johanna",
+        "orcid": "0000-0002-6312-6861",
+        "affiliation": "University of Basel; University of Copenhagen"
+      }
+    ],
+    "keywords": [
+      "regression tables",
+      "claims",
+      "multi-pass extraction",
+      "economics",
+      "linked datasets",
+      "headline results"
+    ],
+    "license": "CC-BY-4.0",
+    "brands": [
+      "metalens"
+    ]
+  },
+  "card": {
+    "file": "econ-chain.card.md"
+  },
+  "dataset": {
+    "unit": "paper",
+    "key": "pdf_sha256"
+  },
+  "steps": [
+    {
+      "id": "inventory",
+      "kind": "pass",
+      "label": "Table inventory",
+      "pass": "robustness.inventory@56e09442",
+      "help": "one call: every numbered table of the paper, main text and appendices, and whether it reports regression coefficients; also the title, authors, year, journal and DOI the paper prints"
+    },
+    {
+      "id": "extract_tables",
+      "kind": "pass",
+      "label": "Regression tables, table by table",
+      "pass": "robustness.extract_tables@578114e5",
+      "reads": [
+        "inventory"
+      ],
+      "help": "one call per regression table of the inventory, with the pages of the table shown as images: every estimated column with each cell as printed, the link from a standard error to its coefficient, the target regressor and the specification"
+    },
+    {
+      "id": "stated_claims",
+      "kind": "pass",
+      "label": "Stated claims",
+      "pass": "robustness.stated_claims@82222fc8",
+      "help": "one call: the findings the abstract states (the introduction when the paper prints no abstract), each as an atomic, directional claim with its quotations; every quotation is checked against the paper's text"
+    },
+    {
+      "id": "claim_map",
+      "kind": "pass",
+      "label": "Claims to regression results",
+      "pass": "robustness.claim_map@461f2c7a",
+      "reads": [
+        "stated_claims",
+        "extract_tables"
+      ],
+      "help": "one call: for every stated claim the sentences of the introduction that say how it was obtained, and the regression columns that test it, each with its coefficient row, its estimand and whether the text points to it"
+    },
+    {
+      "id": "tables",
+      "kind": "compute",
+      "label": "Regression tables",
+      "fn": "robustness.assemble_tables",
+      "reads": [
+        "inventory",
+        "extract_tables"
+      ],
+      "preset": "econ-regression-tables@7a189540",
+      "dataset": "tables",
+      "help": "the tables document of the paper: one entry per estimated regression column with every cell as printed, and the table inventory; the headline fields stay empty until the headline step fills them"
+    },
+    {
+      "id": "claims",
+      "kind": "compute",
+      "label": "Claims and their results",
+      "fn": "robustness.assemble_claims",
+      "reads": [
+        "stated_claims",
+        "claim_map",
+        "extract_tables"
+      ],
+      "preset": "register-claims@f7387875",
+      "dataset": "claims",
+      "help": "the claims document of the paper: one entry per stated claim with its quotations, and the regression results that carry it"
+    },
+    {
+      "id": "headlines",
+      "kind": "compute",
+      "label": "Headline regressions",
+      "fn": "robustness.headlines",
+      "edits": "tables",
+      "reads": [
+        "claims"
+      ],
+      "writes": [
+        "headline",
+        "n_main",
+        "main_of",
+        "pointed",
+        "paper.n_headline",
+        "paper.n_main_links",
+        "paper.n_main_unlinked"
+      ],
+      "help": "the claim chain's rule, deterministic: a regression column is a headline result when at least one main estimate of a stated claim (an edge or a comparison) links to it; written on each column with the claims it carries and whether the text points to it; a main result that names no column of the tables is a finding; it runs before the checks, so they read the tables as they stand"
+    },
+    {
+      "id": "contract_tables",
+      "kind": "check",
+      "label": "Contract check (tables)",
+      "check": "schema",
+      "over": [
+        "tables"
+      ],
+      "on_fail": "note"
+    },
+    {
+      "id": "numbers",
+      "kind": "check",
+      "label": "Number check",
+      "check": "regression-cells",
+      "over": [
+        "tables"
+      ],
+      "on_fail": "note",
+      "severity": "error",
+      "help": "every standard error names its coefficient, the parsed number is the printed one, stars agree with the level and the p-value, t with coefficient over se, the stated N with the printed N"
+    },
+    {
+      "id": "contract_claims",
+      "kind": "check",
+      "label": "Contract check (claims)",
+      "check": "schema",
+      "over": [
+        "claims"
+      ],
+      "on_fail": "note"
+    },
+    {
+      "id": "links",
+      "kind": "check",
+      "label": "Estimates against the tables",
+      "check": "claims-vs-tables",
+      "over": [
+        "claims"
+      ],
+      "on_fail": "note",
+      "severity": "error",
+      "help": "each cited point estimate against the coefficient cells of the same paper's tables (the group's tables dataset); a resolved column with no matching cell is an error, an exhibit no column matches a warning"
+    },
+    {
+      "id": "joint",
+      "kind": "review",
+      "purpose": "audit",
+      "label": "Joint review",
+      "over": [
+        "tables",
+        "claims"
+      ],
+      "help": "every new paper on both sides: its regression columns, then its claims with their verdicts against the tables, in one worklist",
+      "mode": "all",
+      "unit": "paper",
+      "blocks": "release",
+      "asks": {
+        "tables": [
+          "target_regressors",
+          "se_type",
+          "fixed_effects",
+          "controls",
+          "notes"
+        ],
+        "claims": [
+          "type",
+          "statement",
+          "cause",
+          "effect",
+          "sign",
+          "qualifies",
+          "anchor_quote",
+          "intro_sentence",
+          "results",
+          "notes"
+        ]
+      }
+    },
+    {
+      "id": "release",
+      "kind": "release",
+      "label": "Release",
+      "gate": [
+        "tables",
+        "claims",
+        "joint"
+      ]
+    }
+  ]
+}

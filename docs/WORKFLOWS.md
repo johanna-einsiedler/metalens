@@ -484,7 +484,10 @@ A pass's code gets a context: `ctx.pages` and `ctx.text()` (the page text with `
 markers), `ctx.paper`, `ctx.read("<pass>")` (the primary output of the step that runs it),
 `ctx.params`, `ctx.prompt(name)`/`ctx.schema()`, and `ctx.call(system, user, schema, max_tokens=…)`
 — one JSON answer through `providers.generate_json`; a cut answer raises `passes.Truncated` so the
-pass can ask again in a shorter form. It returns one JSON object in its own shape.
+pass can ask again in a shorter form. `ctx.call(…, pages=[12, 13])` shows the model those pages of
+the PDF as images after the text (rendered from the PDF the run keeps, at most six a call; a
+provider without vision gets the text alone): for a table, whose layout the text layer loses. It
+returns one JSON object in its own shape.
 
 Outputs sit in `workflow_pass_output` per (run, step, paper, pass index) with the prompt sha, an
 inputs sha (the text, the outputs read, the params), the model, usage and calls. An output made
@@ -594,6 +597,30 @@ arrow for every dependency a step declares, a dot for each step's state, the ste
 The columns that do not fit the card's width go on in a second row of boxes underneath; an arrow into
 a later row leaves to the right, runs back along the gap between the rows and comes in from the left.
 Every arrow is straight segments with right-angle corners.
+
+### The economics chain
+
+`econ-chain` (*Economics articles: tables and claims*) runs the paper-reading half of the
+Robustness-at-Scale pipeline from the PDF, with that project's prompts unchanged (the `robustness`
+chain, rendered from its package). Four passes: `robustness.inventory` (one call: every numbered
+table, and whether it reports regressions), `robustness.extract_tables` (one call per regression
+table of the inventory, the page of the table's caption and the next shown as images; an empty
+answer is asked for again, up to three times, and a table that still fails is named on the paper
+instead of failing it; planned at ten calls a paper, what is not used is given back),
+`robustness.stated_claims` (one call: the abstract's findings as atomic claims; the stage's own
+checks annotate every quotation against the page texts) and `robustness.claim_map` (one call:
+the regression columns that test each claim; skipped when there is no claim or no regression).
+Each request gives the paper's text first, so the calls on one paper share their beginning, then
+the stage's prompt, then the JSON schema of the answer — in the text: the call asks for JSON
+(`schema=None`) and the pass accepts an answer only when it holds its list, because a provider
+enforcing these schemas left the optional lists out or looped to the output cap. A cut table answer
+is asked for once more, not twice. The inventory call also returns `paper` (title, authors, year,
+journal, DOI as printed), which the documents take when the run was told nothing about the paper. Two computes make the documents of the
+project's two datasets — `robustness.assemble_tables` (role `tables`, under
+`econ-regression-tables`) and `robustness.assemble_claims` (role `claims`, under
+`register-claims`) — and the rest is the upload route's: the headline compute, the checks, the
+joint review, the release. The answers have the shapes of the pipeline's own files, so those can
+be supplied in place of the calls.
 
 ### Compute steps
 
@@ -808,8 +835,9 @@ the presets' concept DOIs, `isSourceOf` to the dataset releases built with it). 
 A workflow leaves the page in its file: `meta.hidden: true` takes it off `/workflows` and out of
 the pickers (New project, a dataset's "Add to a workflow"). Its id, its contract (the flag is not
 part of it) and its card page stay, a project declared on it runs on, and `POST /api/projects`
-still makes one by id. Four are listed: `genai-work-chain`, `masem`, `masem-indirect` and `econ`.
-Taken down: `genai-work` (the chain replaced it) and the single-dataset economics ones
+still makes one by id. Four are listed: `genai-work-chain`, `masem`, `masem-indirect` and
+`econ-chain`. Taken down: `genai-work` (the chain replaced it), `econ` (the upload route of the
+economics workflow; `econ-chain` reads the papers itself) and the single-dataset economics ones
 (`econ-regressions`, `econ-claims`). `tests/test_workflow_spec.py` holds the list.
 
 A tile on `/workflows` shows the workflow's picture, its name and one sentence (`meta.tagline`);
