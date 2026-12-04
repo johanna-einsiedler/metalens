@@ -83,6 +83,9 @@ async function showStep(sid) {
     catch (e) { paint(`<div class="ds-card wc-doc-box"><p class="muted">Couldn’t load this step: ${esc(e.message)}</p></div>`); return; }
   }
   paint(stepDocHtml(DOCS[sid]));
+  // under a tall diagram the panel opens out of sight: bring its start into the window
+  const top = box.getBoundingClientRect().top;
+  if (STEP === sid && top > window.innerHeight * 0.75) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: "smooth" });
 }
 
 // the checks, one line each; a click opens what the check does, in two sentences
