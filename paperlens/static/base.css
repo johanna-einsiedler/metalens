@@ -405,7 +405,8 @@ a.acct:hover { color: var(--accent); }
 
 /* ── landing (centered, editorial-serif hero) ─────────────────────────── */
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-.wrap.wrap-wide { max-width: none; }           /* a dataset's or a project's page: the whole width the window gives */
+.wrap.wrap-wide { max-width: none; }           /* a project's page, a dataset's spreadsheet: the whole width the window gives */
+.wrap.wrap-wide.wrap-roomy { max-width: 1280px; }   /* a dataset's overview: a column of cards with air on both sides */
 .hero-c { text-align: center; max-width: 780px; margin: 0 auto; padding-top: 56px; }
 .eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; font-weight: 700;
   color: var(--accent-2); margin-bottom: 16px; }

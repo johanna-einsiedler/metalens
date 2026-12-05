@@ -26,6 +26,23 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   button) leaves at once; before, it could take a dataset that was still being imported for a changed one and
   import it a second time.
 
+### A dataset's page for visitors
+
+- A moderator can remove duplicate papers from a dataset imported from the datasets repository. Such a
+  dataset has no owner, so the owner's "Remove duplicate papers" button reached nobody; the button now also
+  sits in the Moderator card. (Two imports of one folder running side by side, one on a machine a deploy was
+  about to replace, left one paper stored twice.)
+- The Dashboards card shows only when there is a dashboard to open, and then only the list that has one. The
+  owner still always sees it, and so does a moderator on a dataset without an owner: it is where the first
+  dashboard is built or registered.
+- A dataset's overview is at most 1280 px wide, with air on both sides. A project's page and the spreadsheet
+  keep the whole width.
+- The link above the title leads a logged-out visitor back to the Data Catalogue. "My Workspace" shows only
+  with an account (or on a local install, which has one owner).
+- A dataset imported from the datasets repository takes text edits made on GitHub. When only its
+  `metadata.json` changed (title, description, readme, keywords, citation, badge), the hourly sync updates
+  those and leaves the papers as they are. Before, nothing happened until the records file changed too.
+
 ### Three presets from the GenAI workflow's extraction steps
 
 - Three steps of *GenAI at work — Experiments* can be run on their own, each as a preset: **study design**

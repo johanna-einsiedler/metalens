@@ -9,7 +9,9 @@ catalogue with it:
   as a public, read-only dataset (``github_source``): metadata, preset spec, records and
   evidence quotes, but no PDFs or page images since the repo holds none. Its badge is the
   one recorded in ``metadata.json`` (the verification happened before publication);
-* an imported dataset whose ``results.json`` changed on GitHub is re-imported.
+* an imported dataset whose ``results.json`` changed on GitHub is re-imported;
+* an imported dataset whose ``metadata.json`` alone changed (its title, description, readme,
+  keywords, citation or badge were edited on GitHub) takes the new texts; its records stay.
 
 Runs hourly from the worker, on demand from the dataset page, and never needs a token for a
 public repository (one is used when present, for the rate limit). HTTP is injected so the
@@ -57,7 +59,7 @@ def _read_file(client: httpx.Client, gh_repo: str, path: str, ref: str) -> tuple
 
 
 def list_published(client: httpx.Client, gh_repo: str | None = None) -> list[dict]:
-    """Every dataset folder on the default branch: [{slug, metadata, results_sha}]."""
+    """Every dataset folder on the default branch: [{slug, metadata, metadata_sha, results_sha}]."""
     gh_repo = gh_repo or repo()
     info = _get(client, f"{_API}/repos/{gh_repo}").json()
     ref = info.get("default_branch", "main")
@@ -72,14 +74,14 @@ def list_published(client: httpx.Client, gh_repo: str | None = None) -> list[dic
             continue
         slug = entry["name"]
         try:
-            meta_bytes, _ = _read_file(client, gh_repo, f"datasets/{slug}/metadata.json", ref)
+            meta_bytes, meta_sha = _read_file(client, gh_repo, f"datasets/{slug}/metadata.json", ref)
             metadata = json.loads(meta_bytes.decode("utf-8"))
         except Exception:                                   # noqa: BLE001 - not a dataset folder
             continue
         rmeta = client.get(f"{_API}/repos/{gh_repo}/contents/datasets/{slug}/results.json",
                            headers=_hdrs(), params={"ref": ref}, timeout=30.0)
         results_sha = rmeta.json().get("sha") if rmeta.status_code == 200 else None
-        out.append({"slug": slug, "metadata": metadata, "results_sha": results_sha, "ref": ref})
+        out.append({"slug": slug, "metadata": metadata, "metadata_sha": meta_sha, "results_sha": results_sha, "ref": ref})
     return out
 
 
@@ -123,10 +125,28 @@ def _schema_for(conn, metadata: dict) -> tuple[str | None, str | None]:
     return schema_id, None
 
 
+_META_SHA = "_file_sha"                                    # where an imported dataset's stored metadata keeps its file's blob sha
+
+
+def _apply_texts(conn, dataset_id: str, md: dict) -> None:
+    """An imported dataset's texts as its ``metadata.json`` has them."""
+    title = (md.get("title") or "").strip()
+    if title:
+        records.rename_dataset(conn, dataset_id, title)
+    records.update_dataset_meta(conn, dataset_id, description=md.get("description"), readme=md.get("readme"),
+                                keywords=md.get("keywords") or [], attribution=md.get("attribution") or "named",
+                                citation=md.get("citation"))
+
+
+def _stored_meta_sha(conn, dataset_id: str) -> str | None:
+    row = conn.execute("SELECT published_meta ->> %s FROM dataset WHERE id = %s::uuid", (_META_SHA, dataset_id)).fetchone()
+    return row[0] if row else None
+
+
 def sync(conn, *, client: httpx.Client | None = None, gh_repo: str | None = None) -> dict:
     """Reconcile the catalogue with the datasets repository. Returns counts."""
     gh_repo = gh_repo or repo()
-    out = {"seen": 0, "published": 0, "imported": 0, "reimported": 0, "unchanged": 0}
+    out = {"seen": 0, "published": 0, "imported": 0, "reimported": 0, "updated": 0, "unchanged": 0}
     # One sync at a time: a dataset being imported has no file sha yet, so a second sync starting
     # meanwhile (the hourly job and the "sync now" button, or a slow import past the next hour)
     # would take it for changed, clear it and import it again beside the first.
@@ -145,10 +165,17 @@ def sync(conn, *, client: httpx.Client | None = None, gh_repo: str | None = None
                 else:
                     out["unchanged"] += 1
                 continue
-            if local and local.get("published_file_sha") == entry["results_sha"]:
-                out["unchanged"] += 1
-                continue
             md = entry["metadata"]
+            stamped = {**md, _META_SHA: entry.get("metadata_sha")}      # the badge and the texts as published, and which file said so
+            if local and local.get("published_file_sha") == entry["results_sha"]:
+                # the same records. The texts may have been edited on GitHub: take them, leave the papers alone
+                if entry.get("metadata_sha") and _stored_meta_sha(conn, local["id"]) != entry["metadata_sha"]:
+                    _apply_texts(conn, local["id"], md)
+                    records.mark_published(conn, local["id"], file_sha=entry["results_sha"], meta=stamped)
+                    out["updated"] += 1
+                else:
+                    out["unchanged"] += 1
+                continue
             schema_id, entries_key = _schema_for(conn, md)
             if local:                                       # GitHub-only dataset whose files changed
                 records.clear_dataset_documents(conn, local["id"])
@@ -160,10 +187,9 @@ def sync(conn, *, client: httpx.Client | None = None, gh_repo: str | None = None
                                             model=(md.get("recipe") or {}).get("model"), slug=entry["slug"], github_source=True)
                 ds_id = ds["id"]
                 out["imported"] += 1
-            records.update_dataset_meta(conn, ds_id, readme=md.get("readme"), keywords=md.get("keywords") or [],
-                                        attribution=md.get("attribution") or "named", citation=md.get("citation"))
+            _apply_texts(conn, ds_id, md)
             _import_records(conn, client, gh_repo, entry, ds_id, schema_id, entries_key)
-            records.mark_published(conn, ds_id, file_sha=entry["results_sha"], meta=md)
+            records.mark_published(conn, ds_id, file_sha=entry["results_sha"], meta=stamped)
     finally:
         if close:
             client.close()

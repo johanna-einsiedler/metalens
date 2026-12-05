@@ -117,3 +117,34 @@ def test_json_reimport_can_borrow_the_old_copys_pdf() -> None:
     assert r.status_code == 403
     for d in (first["document_id"], second["document_id"]): records.delete_document(conn, d)
     conn.close()
+
+
+def test_a_moderator_removes_duplicates_from_a_dataset_without_an_owner(monkeypatch) -> None:
+    """A dataset imported from the datasets repository has no owner, so nobody could remove a paper
+    two imports stored twice: a moderator can (and only there — an owned dataset stays its owner's)."""
+    if not _db_ok():
+        import pytest; pytest.skip("no Postgres")
+    from fastapi.testclient import TestClient
+    conn = records.connect(); records.init_db(conn)
+    sess = f"sess-dedupe-{uuid.uuid4().hex[:6]}"
+    ds = records.create_dataset(conn, title="Imported twice", schema_id=None, session_id=sess)
+    old = _add(conn, ds["id"], sess, fixtures.FORESTPLOT_JSON, None)
+    newer = _add(conn, ds["id"], sess, fixtures.FORESTPLOT_JSON, None)
+    conn.execute("UPDATE dataset SET owner_user_id = NULL, session_id = NULL, github_source = true, visibility = 'public' WHERE id = %s::uuid", (ds["id"],))
+    conn.commit()
+    c = TestClient(appmod.app); h = {"X-Session-Id": "mod-" + uuid.uuid4().hex[:6]}
+    monkeypatch.setenv("PAPERLENS_ADMINS", "nobody@example.org")
+    assert c.get(f"/api/datasets/{ds['id']}/duplicates", headers=h).status_code == 403          # a visitor
+    email = f"mod-{uuid.uuid4().hex[:8]}@example.org"
+    c.post("/api/auth/register", json={"email": email, "password": "dedupe-test-pass-1"}, headers=h)
+    assert c.post(f"/api/datasets/{ds['id']}/dedupe", headers=h).status_code == 403             # an account that does not moderate
+    monkeypatch.setenv("PAPERLENS_ADMINS", email)
+    groups = c.get(f"/api/datasets/{ds['id']}/duplicates", headers=h).json()["groups"]
+    assert [d["document_id"] for d in groups[0]["documents"]] == [newer, old]
+    out = c.post(f"/api/datasets/{ds['id']}/dedupe", headers=h).json()
+    assert out["removed"] == [old] and out["kept"] == [newer]
+    assert c.get(f"/api/datasets/{ds['id']}/duplicates", headers=h).json()["groups"] == []
+    # the moderator's reach ends at ownerless datasets
+    owned = records.create_dataset(conn, title="Somebody's", schema_id=None, session_id="sess-dedupe-theirs")
+    assert c.post(f"/api/datasets/{owned['id']}/dedupe", headers=h).status_code == 404
+    conn.close()

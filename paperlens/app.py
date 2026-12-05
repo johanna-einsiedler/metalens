@@ -3422,22 +3422,33 @@ def dataset_verify_all(dataset_id: str, db=Depends(get_db),
     return {**out, "credibility": records.dataset_credibility(db, dataset_id)}
 
 
+def _dataset_keeper(db, dataset_id: str, who: Principal) -> None:
+    """Who may tidy a dataset's papers: its owner — or, on a dataset imported from the datasets
+    repository (which has no owner at all), a moderator, the rule that lets a moderator delete
+    one. Anyone else gets 404 on an owned dataset and 403 on an ownerless one."""
+    if records.is_dataset_owner(db, dataset_id, who):
+        return
+    if not records.dataset_is_ownerless(db, dataset_id):
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+    _require_admin(db, who)
+
+
 @app.get("/api/datasets/{dataset_id}/duplicates")
 def dataset_duplicates_endpoint(dataset_id: str, db=Depends(get_db),
                                 who: Principal = Depends(principal)) -> dict:
-    """Owner-only: papers that appear more than once in the dataset (same DOI, title or
-    filename), each group newest first — what a re-import of a corrected file leaves behind."""
-    if not records.is_dataset_owner(db, dataset_id, who):
-        raise HTTPException(status_code=404, detail="Dataset not found.")
+    """The owner (a moderator, on an ownerless dataset): papers that appear more than once in
+    the dataset (same DOI, title or filename), each group newest first — what a re-import of a
+    corrected file leaves behind, or two imports of the same folder running side by side."""
+    _dataset_keeper(db, dataset_id, who)
     return {"groups": records.dataset_duplicates(db, dataset_id)}
 
 
 @app.post("/api/datasets/{dataset_id}/dedupe")
 def dataset_dedupe_endpoint(dataset_id: str, db=Depends(get_db),
                             who: Principal = Depends(principal)) -> dict:
-    """Owner-only: delete the older copies of every duplicated paper, keeping the newest."""
-    if not records.is_dataset_owner(db, dataset_id, who):
-        raise HTTPException(status_code=404, detail="Dataset not found.")
+    """The owner (a moderator, on an ownerless dataset): delete the older copies of every
+    duplicated paper, keeping the newest."""
+    _dataset_keeper(db, dataset_id, who)
     return records.dedupe_dataset(db, dataset_id)
 
 
