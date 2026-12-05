@@ -4618,10 +4618,9 @@ def preset_project_create(preset_id: str, body: PresetProjectBody, db=Depends(ge
         if d.get("group_id"):                              # a role per document step: an empty dataset under each role's preset
             from . import workflow_spec as ws
             for role in ws.roles(wf):
-                grp = workflows.link_role(db, records.get_dataset(db, d["id"]), role, create_title=title, who=who)
-                hit = next((m for m in (grp.get("members") or []) if m.get("role") == role and m.get("dataset")), None)
-                if hit:
-                    members[role] = hit["dataset"]["id"]
+                workflows.link_role(db, records.get_dataset(db, d["id"]), role, create_title=title, who=who)
+            grp = workflows.group_of(db, records.get_dataset(db, d["id"])) or {}
+            members = {role: info["dataset_id"] for role, info in (grp.get("roles") or {}).items()}
     except workflows.RunRefused as exc:
         raise _refused(exc)
     db.commit()

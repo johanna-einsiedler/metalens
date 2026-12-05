@@ -109,8 +109,9 @@ def test_which_presets_have_cards() -> None:
         if ps.has_card(spec):
             cm = ps.card_meta(spec)
             assert cm["authors"] and cm["license"] == "CC-BY-4.0" and cm["keywords"], pid
+            assert ps.ORCID_RE.match(cm["authors"][0]["orcid"]), (pid, cm["authors"][0])   # the first author is identified
             for a in cm["authors"]:
-                assert ps.ORCID_RE.match(a["orcid"]), (pid, a)
+                assert a.get("orcid") is None or ps.ORCID_RE.match(a["orcid"]), (pid, a)   # a co-author's ORCID when it is known
             for r in cm["related"]:
                 assert r.get("url") is None or r["url"].startswith("https://"), (pid, r)
                 if r["kind"] == "preset":

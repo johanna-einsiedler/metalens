@@ -4,7 +4,7 @@ This preset reads the design of a study of generative AI at work. For the study 
 
 It is one part of the workflow [GenAI at work — Experiments](/workflow?id=genai-work-chain), run on its own.
 
-## How it runs
+## How it extracts
 
 Three steps of the workflow, each read once, with the workflow's own prompts:
 
@@ -14,6 +14,8 @@ Three steps of the workflow, each read once, with the workflow's own prompts:
 
 The document is then put together in code, without a model call: the ids are made canonical (tasks T1, T2, …; the reference arm C), and every quote is checked against the page text. A value whose quote is not found on the page is marked as uncited.
 
-## What differs from the whole workflow
+## Verification
 
-The workflow reads the design variables three times and settles each value by majority; here they are read once, so there is no second opinion on a value. No estimate is read. The workflow's deterministic checks, its routing and its three review tasks do not run. What the workflow's page says about validation therefore does not carry over to this preset: its output has no audit of its own.
+This preset's output has no audit of its own yet: no coder has compared its records with the papers. It differs from the whole workflow, whose records are reviewed, as follows.
+
+The workflow reads the design variables three times and settles each value by majority; here they are read once, so there is no second opinion on a value. No estimate is read. The workflow's deterministic checks, its routing and its three review tasks do not run. What the workflow's page says about validation therefore does not carry over to this preset.
