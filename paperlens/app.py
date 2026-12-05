@@ -649,12 +649,98 @@ def _task_missing(db, document_id: str, task: str, who: Principal) -> list[dict]
     return templates.completeness(tpl, v, pspec, answers, sampled=_task_sampled(db, _run, _st["id"], document_id))["missing"]
 
 
+def _public_dataset_of(db, document_id: str) -> dict | None:
+    """The public dataset a document's records sit in — ``{id, title}`` — or None. A run of a call
+    chain is never read this way: it is a working document of its final."""
+    if not records._is_uuid(document_id):   # noqa: SLF001
+        return None
+    row = db.execute(
+        """SELECT d.id::text, d.title FROM record r
+           JOIN dataset d ON d.id = r.dataset_id
+           JOIN extraction_document ed ON ed.id = r.document_id
+           WHERE r.document_id = %s::uuid AND d.visibility = 'public' AND COALESCE(ed.role, 'final') <> 'run'
+           LIMIT 1""", (document_id,)).fetchone()
+    return {"id": row[0], "title": row[1]} if row else None
+
+
+def _public_view(v: dict, ds: dict) -> dict:
+    """A paper of a public dataset as anyone may read it in the review screen: its records in that
+    dataset and their quotations, every quotation and verbatim field cut to the public limit
+    (quotes.py), read-only. What stays behind the wall: page images and highlight boxes (the PDF
+    is not ours to show), a reviewer's notes, marks and name, the prompt and parameters of the
+    run, a chain's trace, the checks' findings."""
+    from . import quotes
+    names = quotes.verbatim_names(v.get("spec"))
+    mine = [r for r in v.get("records") or [] if r.get("dataset_id") == ds["id"]]
+    keep = {r["id"] for r in mine}
+    key = ((v.get("spec") or {}).get("entries") or {}).get("key")
+    whole = {"paper_metadata": v.get("paper_metadata") or {}}            # what an evidence path is read against, to centre a cut on its value
+    if key:
+        whole[key] = [r.get("field_values") for r in sorted(v.get("records") or [], key=lambda r: r.get("entry_index") or 0)]
+
+    def cut(e: dict) -> dict:
+        try:
+            value = quotes.value_at(whole, e.get("field_path"))
+        except Exception:                                                # noqa: BLE001 - a path that does not resolve: cut from the start
+            value = None
+        return quotes.shorten_item({k: e.get(k) for k in ("record_id", "entry_index", "page", "field_path", "snippet", "source")}, value=value)
+
+    return {
+        "document_id": v["document_id"], "paper_id": v.get("paper_id"), "schema_id": v.get("schema_id"), "filename": v.get("filename"),
+        "paper": v.get("paper"), "paper_metadata": quotes.cap_values(v.get("paper_metadata"), names) if v.get("paper_metadata") else None,
+        "field_defs": v.get("field_defs"), "spec": v.get("spec"), "params": None, "prompt_sha256": None, "prompt": None,
+        "issues": [], "findings": [], "pages": [], "highlights": [],
+        "records": [{"id": r["id"], "entry_index": r.get("entry_index"), "field_values": quotes.cap_values(r.get("field_values"), names),
+                     "verification_status": r.get("verification_status"), "screened_empty": bool(r.get("screened_empty")),
+                     "extraction": {k: (r.get("extraction") or {}).get(k) for k in ("model", "resolved_model") if isinstance(r.get("extraction"), dict)},
+                     "corrections": [], "note": None, "marks": [], "confidence": r.get("confidence") or {},
+                     "child_confidence": r.get("child_confidence") or {}, "chain": None, "dataset_id": r.get("dataset_id")} for r in mine],
+        "evidence": [{**cut(e), "rect": None} for e in v.get("evidence") or [] if not e.get("record_id") or e["record_id"] in keep],
+        "paper_confidence": v.get("paper_confidence"), "document_confidence": v.get("document_confidence"),
+        "role": "final", "group_id": None, "pass_index": None, "chain": None, "read_only": True, "pages_document_id": None,
+        "public_view": {"dataset_id": ds["id"], "dataset_title": ds["title"]},
+    }
+
+
+_OWN_PDF_MAX = 60 * 1024 * 1024                 # a reader's PDF for their own copy: papers are a few MB, scans some tens
+
+
+@app.post("/api/documents/{document_id}/with-pdf")
+def document_with_own_pdf(document_id: str, pdf: UploadFile = File(...), db=Depends(get_db),
+                          who: Principal = Depends(principal)) -> dict:
+    """A reader's own copy of a public dataset's paper, with the PDF they bring: the paper's
+    records and quotations as published (cut to the public limit) go through the import
+    pipeline with that PDF, so the pages are rendered and every quotation is located on them.
+    The copy is the caller's (their account, or their browser session, swept like any anonymous
+    work), read-only, and never part of the dataset: nobody else sees the PDF or its pages.
+    Rendering runs on the worker when the queue is up — the answer is then ``{queued, job_id}``
+    and ``/api/jobs/{id}`` carries the copy's ``document_id``."""
+    from . import quotes, reconstruct
+    if _public_dataset_of(db, document_id) is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    data = pdf.file.read()
+    if len(data) > _OWN_PDF_MAX:
+        raise HTTPException(status_code=413, detail="That file is larger than 60 MB.")
+    if b"%PDF-" not in data[:1024]:
+        raise HTTPException(status_code=422, detail="That file is not a PDF.")
+    sid, filename = db.execute("SELECT schema_id, filename FROM extraction_document WHERE id = %s::uuid", (document_id,)).fetchone()
+    names = quotes.verbatim_names(records.schema_spec(db, sid) if sid else None)
+    published = quotes.cap_document(reconstruct.reconstruct_publishable(records.load(db, document_id)), names=names)
+    made = db.execute("SELECT extraction ->> 'resolved_model' FROM record WHERE document_id = %s::uuid AND extraction ->> 'resolved_model' IS NOT NULL LIMIT 1",
+                      (document_id,)).fetchone()
+    return _ingest_with_pdf(db, who, data, published, sid, None, filename=pdf.filename or filename,
+                            produced_by=made[0] if made else None, queue=True, view_of=document_id)
+
+
 @app.get("/api/documents/{document_id}/view")
 def document_view(document_id: str, coder: str | None = None, task: str | None = None, db=Depends(get_db),
                   who: Principal = Depends(principal)) -> dict:
     """Full viewer payload: paper + schema grammar + pages + records + evidence rects.
     The owner's, or a coder's of the dataset — documents and their page images are NEVER public
     (the bright wall); this is also the mint-time gate for the page-image URLs in the payload.
+    Anyone else gets a paper of a PUBLIC dataset read-only and without pages (``_public_view``:
+    the records and quotations the catalogue publishes anyway), and can bring the PDF themselves
+    (``/with-pdf``) for a copy of their own with the pages and highlights.
     A coder gets the document with THEIR coding laid over it (paperlens/coders.py); the owner
     gets the record as stored plus a summary of every coding, or one coder's coding read-only
     with ``?coder=<user id>``. ``?task=<run>:<step>`` reads the document through the task's
@@ -664,10 +750,19 @@ def document_view(document_id: str, coder: str | None = None, task: str | None =
     from . import coders as _coders, templates
     role, ds = _doc_reader(db, document_id, who)
     if role is None:
-        raise HTTPException(status_code=404, detail="Document not found.")
+        # not the caller's: a paper of a PUBLIC dataset is still theirs to read — its records and
+        # quotations as the catalogue publishes them, never a page image (see _public_view)
+        pub = _public_dataset_of(db, document_id)
+        v = records.document_view(db, document_id) if pub else None
+        if v is None:
+            raise HTTPException(status_code=404, detail="Document not found.")
+        return _public_view(v, pub)
     v = records.document_view(db, document_id)
     if v is None:
         raise HTTPException(status_code=404, detail="Document not found.")
+    if v.get("view_of"):                        # the caller's own copy of a public dataset's paper: where it came from
+        src = _public_dataset_of(db, v["view_of"])
+        v["view_of"] = {"document_id": v["view_of"], "dataset_id": src["id"] if src else None, "dataset_title": src["title"] if src else None}
     labels = _coders.labels_for(db, ds) if ds else {}
     if role == "coder":
         v = _coders.apply(db, v, who.user_id, label=(labels.get(who.user_id) or {}).get("label"))
@@ -4414,7 +4509,7 @@ def extract_endpoint(
 def _ingest_with_pdf(db, who: Principal, data: bytes, result, schema_id: str | None,
                      dataset_id: str | None, *, filename: str | None,
                      produced_by: str | None = None, run_id: str | None = None,
-                     step_id: str | None = None, queue: bool = False) -> dict:
+                     step_id: str | None = None, queue: bool = False, view_of: str | None = None) -> dict:
     """The import pipeline with a PDF: render pages, locate the JSON's own evidence,
     persist a full viewable document — /api/extract minus the model call. With ``run_id``
     and ``step_id`` the document is a paper of a workflow run's supplied step. What is cheap
@@ -4465,7 +4560,7 @@ def _ingest_with_pdf(db, who: Principal, data: bytes, result, schema_id: str | N
         job_id = worker.enqueue(
             "ingest_pdf_job", base64.b64encode(data).decode(), text, usage=usage, made_by=made_by,
             schema_id=schema_id, session_id=who.session_id, owner_user_id=who.user_id,
-            filename=filename, dataset_id=dataset_id, _expires=1800)
+            filename=filename, dataset_id=dataset_id, **({"view_of": view_of} if view_of else {}), _expires=1800)
         if job_id:
             return {"queued": True, "job_id": job_id, "schema_id": schema_id}
         # the queue is down (or this process runs jobs inline) → import synchronously, as before
@@ -4473,6 +4568,7 @@ def _ingest_with_pdf(db, who: Principal, data: bytes, result, schema_id: str | N
         res = extract.import_supplied(
             db, data, text=text, usage=usage, made_by=made_by, schema_id=schema_id, spec=run.spec,
             session_id=who.session_id, owner_user_id=who.user_id, filename=filename,
+            **({"source_job_id": records.OWN_COPY + view_of} if view_of else {}),
             **({"run_id": run_id, "step_id": step_id} if claim else {}))
     except ValueError as exc:                 # malformed canonical JSON (no records/evidence)
         if claim:
