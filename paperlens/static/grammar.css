@@ -702,6 +702,16 @@ tr.stg-group.dropped td { color: var(--text-muted); text-decoration: line-throug
 .runsbody .differs { background: var(--conf-med-bg); }
 .ro-banner { padding: 6px 10px; margin-bottom: 8px; font-size: 12.5px; color: #7a5325; background: #fdf3e3;
              border: 1px solid #ecdfc8; border-radius: var(--radius-sm); }
+/* a reader's document (a public dataset's paper, or their own copy of it with their PDF): nothing to give a verdict
+   on, mark, add, delete or save; the field controls are switched off in workspace.js (lockForReader) */
+body.reader .verify, body.reader .vbtn, body.reader .verify-foot, body.reader .recdel, body.reader .rv-addrow, body.reader .rv-rowdel,
+body.reader .rv-rowsel, body.reader .rv-rowdel-sel, body.reader #addfinding, body.reader #deldoc, body.reader .rv-cand:not([disabled]),
+body.reader #pdfmark, body.reader .stg-mark, body.reader .stg-marks, body.reader #stg-verifyall, body.reader .stg-addtask, body.reader .stg-copy,
+body.reader #empty-add, body.reader .sh-addrow, body.reader .sh-rowtools, body.reader .tc-coldel, body.reader .tc-note,
+body.reader .chain-addres, body.reader .chain-resdel, body.reader .chain-editbtn, body.reader .histbtn, body.reader .sh-rowdel, body.reader .sh-typebtn,
+body.reader button#dlsave, body.reader #dsdl, body.reader #dlrawresp { display: none !important; }
+body.reader #panel select:disabled, body.reader #panel input:disabled, body.reader #panel textarea:disabled { opacity: 1; color: inherit; cursor: default; }
+.reader-banner { margin: 8px 0; }
 /* a public dataset's paper, for a reader who brings its PDF (workspace.js, mountOwnPdf) */
 .ownpdf { max-width: 520px; margin: 48px auto; padding: 22px 24px; border: 1.5px dashed var(--line, #d7dde5); border-radius: 12px; background: #fff; font-size: 14px; line-height: 1.5; }
 .ownpdf h3 { margin: 0 0 8px; font-size: 17px; }

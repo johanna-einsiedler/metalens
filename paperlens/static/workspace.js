@@ -47,6 +47,7 @@ let PREFETCH = null;                                     // a queue paper's view
 let QUEUE_ALL = false;                                   // show every entry of the open paper, not only the drawn ones
 let CODER = false;                                       // the viewer codes this dataset (paperlens/coders.py): what they see and change is their own coding
 let VISITOR = false;                                     // the dataset in view is someone else's public one: its papers read-only and without pages, unless the reader brings a paper's PDF
+let READER = false;                                      // the open document is for reading only: a public dataset's paper, or the reader's own copy of one with their PDF
 let VIEW_AS = null;                                      // the owner looking at one coder's coding (?coder=<user id>), read-only
 try { TRIAGE = localStorage.getItem("metalens_triage") || TRIAGE; AUTOADV = localStorage.getItem("metalens_autoadvance") !== "0"; } catch { /* */ }
 let TRIAGE_FROM_URL = false;                             // ?triage=checks from the Workflow panel: this visit's order, over the preset's default
@@ -456,6 +457,7 @@ async function init() {
   mountPdfZoom();
   mountPdfSearch();
   mountKeys();
+  mountReaderLock();
   window.addEventListener("popstate", onPopState);
   try { ACCOUNT = !!(await api.me()); } catch { ACCOUNT = false; }
   const q = new URLSearchParams(location.search);
@@ -1055,8 +1057,10 @@ async function load(docId) {
   JOINT = pview ? jointOf(pview, partner) : null;
   CODER = !!(DATA.coding && !DATA.coding.read_only);
   RO = !!DATA.read_only || !!(DATA.coding && DATA.coding.read_only); CHAIN_RUNS = null;
+  READER = !!(DATA.public_view || DATA.view_of);
   document.body.classList.toggle("ro", RO);
   document.body.classList.toggle("coder", CODER);
+  document.body.classList.toggle("reader", READER);
   const stored = (() => { try { return localStorage.getItem("metalens_triage"); } catch { return null; } })();
   if (!TRIAGE_FROM_URL && !stored && VM.triage === "low_confidence_first") TRIAGE = "low_conf";
   if (!TRIAGE_FROM_URL && !stored && VM.triage === "contested_first" && hasChain()) TRIAGE = "contested";
@@ -1448,7 +1452,8 @@ function renderPanel() {
         + `<div class="addmenu-pop"><a href="#" data-dl="json-all">All papers · JSON</a><a href="#" data-dl="csv-all">All papers · CSV</a>`
         + `<a href="#" data-dl="json-reviewed">Reviewed records only · JSON</a><a href="#" data-dl="csv-reviewed">Reviewed records only · CSV</a></div></details>` : "")
     + (stagesSpec() || CODER ? "" : `<button class="btn btn-ghost" id="addfinding" title="add a manual ${esc(VM.entries.label.toLowerCase())}">＋ ${esc(VM.entries.label)}</button>`)
-    + (CODER ? "" : `<button class="btn btn-ghost" id="deldoc" title="delete this document + its PDF/pages">🗑</button>`) + `</span></div>`;
+    + (CODER ? "" : `<button class="btn btn-ghost" id="deldoc" title="delete this document + its PDF/pages">🗑</button>`) + `</span></div>`
+    + readerBanner();
   if (RAW) {                            // Raw: ONE consolidated response, not a block per entry
     const raw = {
       paper_metadata: DATA.paper_metadata || DATA.paper || null,
@@ -1628,7 +1633,7 @@ function mountOwnPdf(docId) {
   const doi = paper.doi ? String(paper.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "") : "";
   pane.innerHTML = `<div class="ownpdf" id="ownpdf">
       <h3>See the source in the paper</h3>
-      <p>Each value on the right comes with the passage it was read from. Metalens does not publish the papers themselves, so there are no pages to show here.</p>
+      <p>Each value comes with the passage it was read from. Metalens does not publish the papers themselves, so there are no pages to show here.</p>
       <p><b>Have this paper’s PDF?</b> Add it and the pages open here, with every quoted passage highlighted where it stands.</p>
       ${paper.title ? `<p class="ownpdf-paper">${esc(paper.title)}${doi ? ` · <a href="https://doi.org/${esc(doi)}" target="_blank" rel="noopener">doi.org/${esc(doi)} ↗</a>` : ""}</p>` : ""}
       <label class="btn btn-primary ownpdf-pick"><input type="file" id="ownpdf-file" accept="application/pdf,.pdf" hidden/>Choose the PDF</label>
@@ -1675,16 +1680,35 @@ function codingChips(rec) {
   if (!cs || !cs.length) return "";
   return cs.map((c) => `<span class="status ${esc(c.status)} coding-chip" title="${esc(`${c.coder}: ${c.status}${c.changed ? " · changed a value" : ""}${c.note ? "\n" + c.note : ""}`)}">${esc(c.coder)} ${c.status === "verified" ? "✓" : c.status === "flagged" ? "⚑" : "·"}${c.changed ? "✎" : ""}</span>`).join("");
 }
-function roBanner() {
-  if (!RO) return "";
+// A reader's document says what it is under the panel's head, whatever the layout.
+function readerBanner() {
   if (DATA.public_view) {
-    return `<div class="ro-banner">A paper of the public dataset <a href="/dataset?id=${encodeURIComponent(DATA.public_view.dataset_id)}">${esc(DATA.public_view.dataset_title || "this dataset")} ↗</a> — read-only. Its owner and coders review and edit it.</div>`;
+    return `<div class="ro-banner reader-banner">A paper of the public dataset <a href="/dataset?id=${encodeURIComponent(DATA.public_view.dataset_id)}">${esc(DATA.public_view.dataset_title || "this dataset")} ↗</a> — read-only. Its owner and coders review and edit it.</div>`;
   }
   if (DATA.view_of) {
     const n = (DATA.evidence || []).length, found = (DATA.evidence || []).filter((e) => (e.rect || []).length).length;
-    return `<div class="ro-banner">Your own view of this paper, with the PDF you added — read-only. ${found} of ${n} quoted passage${n === 1 ? "" : "s"} found in it.`
+    return `<div class="ro-banner reader-banner">Your own view of this paper, with the PDF you added — read-only. ${found} of ${n} quoted passage${n === 1 ? "" : "s"} found in it.`
       + (DATA.view_of.dataset_id ? ` <a href="/dataset?id=${encodeURIComponent(DATA.view_of.dataset_id)}">${esc(DATA.view_of.dataset_title || "the dataset")} ↗</a>` : "") + `</div>`;
   }
+  return "";
+}
+// Every field control of a reader's document is switched off as the panel is drawn — whatever
+// layout drew it — and stays off through redraws: reading is all there is to do here. The
+// controls that move through the paper (stage tabs, next and previous, the order of the
+// entries, raw view, the downloads) stay as they are.
+function lockForReader(root) {
+  if (!READER || !root) return;
+  root.querySelectorAll("input:not([type=search]):not([type=file]), select:not(#triage), textarea").forEach((el) => { if (!el.disabled) el.disabled = true; });
+  root.querySelectorAll("[contenteditable]:not([contenteditable=false])").forEach((el) => el.setAttribute("contenteditable", "false"));
+}
+function mountReaderLock() {
+  for (const sel of ["#panel", "#evpane"]) {
+    const root = $(sel); if (!root) continue;
+    new MutationObserver(() => lockForReader(root)).observe(root, { childList: true, subtree: true });
+  }
+}
+function roBanner() {
+  if (!RO || READER) return "";
   if (DATA.coding && DATA.coding.read_only) {
     const u = new URL(location.href); u.searchParams.delete("coder");
     return `<div class="ro-banner">${esc(DATA.coding.label)}'s coding — read-only. <a href="${esc(u.pathname + u.search)}">the record as stored ↗</a></div>`;
@@ -3159,6 +3183,7 @@ function mountKeys() {
     if (!DATA || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))) return;
+    if (READER && /^[vfh]$/.test(e.key)) return;             // a reader gives no verdict and makes no mark
     const chain = chainSpec() && !CHAIN_OFF && !GRID && !RAW;
     const staged = stagesSpec() && !CHAIN_OFF && !GRID && !RAW;
     const card = (chain && document.querySelector(".chain-card.cur[data-rid]")) || document.querySelector(".record[data-rid]");
@@ -4058,7 +4083,7 @@ function stageFootState() {
 function updateStageFoot() {
   const b = document.querySelector(".stg-foot .stg-next"), p = document.querySelector(".stg-foot .stg-foot-prev");
   if (!b) return;
-  const st = stageFootState(), finish = st === "done" && paperVerify() && docProgress().total && !docProgress().done;
+  const st = stageFootState(), finish = !READER && st === "done" && paperVerify() && docProgress().total && !docProgress().done;
   const owed = finish ? taskOwed() : null;
   b.textContent = st === "stage" ? "next ▸" : finish ? "✓ done with this paper" : "done";
   b.title = st === "stage" ? "the next stage (])" : finish ? (owed && owed.missing.length ? `${owed.missing.length} required answer${owed.missing.length === 1 ? "" : "s"} missing` : "mark this paper done") : "the last stage";
