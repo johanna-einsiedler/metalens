@@ -2100,7 +2100,11 @@ def workflow_step_doc(workflow_id: str, step_id: str, db=Depends(get_db), b: bra
     opens it. Answers for the workflows the card endpoint answers for; a preset the viewer may
     not read shows no prompt."""
     from . import step_docs, user_workflows, workflow_cards
-    spec = workflow_cards.card_workflows().get(workflow_id.partition("@")[0])
+    from . import workflows as _wf
+    wid = workflow_id.partition("@")[0]
+    spec = workflow_cards.card_workflows().get(wid)
+    if spec is None and wid in workflow_cards.preset_workflows():      # what a public preset runs as: no card of its own
+        spec = _wf.get_workflow(wid)
     if spec is None:
         row = user_workflows.get(db, workflow_id)
         if row is not None and user_workflows.readable(row, who):
@@ -4552,11 +4556,14 @@ def list_presets(usage: str = "extract", db=Depends(get_db), who: Principal = De
         # EXTRACT picker would suggest a prompt in Metalens made the records
         if not b.shows_preset(meta):
             continue
-        if not for_import and (meta.get("hidden") or meta.get("mode") == "import"):
+        if not for_import and (meta.get("hidden") or preset_spec.made_elsewhere(allp[pid])):
             continue
         row = presets.emit_schema_row(pid)
         if row:
             row.update(personal=False, owned=False)
+            runs = _preset_runs(allp[pid])
+            if runs:                   # its records are made by a workflow's steps: the picker runs that workflow
+                row.update(runs=runs)
             rows.append(row)
     for p in records.list_personal_presets(db, owner_user_id=who.user_id, session_id=who.session_id, brand=b.id):
         if p["id"] in allp:            # a built-in shadows a same-id personal row (seeded copies of old presets)
@@ -4573,6 +4580,53 @@ def list_presets(usage: str = "extract", db=Depends(get_db), who: Principal = De
                            setup=True, base_preset_id=p["base_preset_id"], params=p.get("params") or {})
             rows.append(row)
     return {"presets": rows}
+
+
+def _preset_runs(spec: dict) -> dict | None:
+    """What a preset that names a workflow (``meta.workflow``) runs for a paper: the workflow, its
+    steps in order and the model calls a paper takes. None for any other preset, and for one
+    whose workflow is not installed here."""
+    from . import workflow_cards
+    return workflow_cards.runs_of(spec)
+
+
+class PresetProjectBody(BaseModel):
+    title: str | None = None
+
+
+@app.post("/api/presets/{preset_id}/project")
+def preset_project_create(preset_id: str, body: PresetProjectBody, db=Depends(get_db), who: Principal = Depends(principal)) -> dict:
+    """Signed in: the project a preset's papers run in, for a preset whose records a workflow
+    makes (``meta.workflow``) — the workflow's instance with an empty dataset under the preset
+    created for each of its roles, ready for ``/workflow/plan`` and ``/workflow/runs``. What
+    "Turn a paper into data" calls when such a preset is picked and Run is pressed."""
+    from . import workflows
+    spec = presets.load_all().get(presets.resolve_id(preset_id))
+    wid = preset_spec.runs_as(spec) if spec else None
+    wf = workflows.get_workflow(wid) if wid else None
+    if wf is None:
+        raise HTTPException(status_code=404, detail="This preset does not run as a workflow.")
+    if not who.user_id and not localmode.enabled():
+        raise HTTPException(status_code=401, detail="Log in to run this preset: it takes several model calls per paper and runs as a workflow.")
+    errs, _w = workflows.validate_for(db, wf)
+    if errs:
+        raise HTTPException(status_code=422, detail="This preset's workflow does not validate here: " + "; ".join(errs[:3]))
+    title = (body.title or "").strip() or (spec.get("meta") or {}).get("title") or wid
+    try:
+        d = workflows.create_workflow_dataset(db, wf, owner_user_id=who.user_id, session_id=who.session_id, title=title, who=who)
+        members: dict[str, str] = {}
+        if d.get("group_id"):                              # a role per document step: an empty dataset under each role's preset
+            from . import workflow_spec as ws
+            for role in ws.roles(wf):
+                grp = workflows.link_role(db, records.get_dataset(db, d["id"]), role, create_title=title, who=who)
+                hit = next((m for m in (grp.get("members") or []) if m.get("role") == role and m.get("dataset")), None)
+                if hit:
+                    members[role] = hit["dataset"]["id"]
+    except workflows.RunRefused as exc:
+        raise _refused(exc)
+    db.commit()
+    return {"id": d["id"], "title": d.get("title") or title, "kind": d.get("kind"), "workflow": d.get("workflow"), "members": members,
+            "schema_id": presets.schema_id_for(spec["id"])}
 
 
 class PresetBody(BaseModel):

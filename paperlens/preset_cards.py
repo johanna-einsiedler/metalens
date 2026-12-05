@@ -249,6 +249,7 @@ def inventory(conn: psycopg.Connection, brand: brands.Brand | None = None) -> li
         c = by_card[pid]
         out.append({"id": pid, "title": meta.get("title"), "tagline": meta.get("tagline"), "description": meta.get("description"),
                     "workflows": part_of.get(pid, []),            # the listed workflows this preset is a part of
+                    "runs": workflow_cards.runs_of(spec),          # a preset a workflow makes here: its steps and calls per paper
                     "mode": meta.get("mode"), "hidden": bool(meta.get("hidden")), "brands": list(meta.get("brands") or []),
                     "authors": list(meta.get("authors") or []), "keywords": list(meta.get("keywords") or []), "license": meta.get("license"),
                     "schema_id": ps.schema_id(spec), "entries_label": (spec.get("entries") or {}).get("label"),
@@ -263,6 +264,11 @@ def inventory(conn: psycopg.Connection, brand: brands.Brand | None = None) -> li
 def _part_of(pid: str) -> list[dict]:
     from . import workflow_cards                     # lazy: workflow_cards imports this module
     return workflow_cards.by_preset().get(pid, [])
+
+
+def _runs_of(spec: dict) -> dict | None:
+    from . import workflow_cards                     # lazy: workflow_cards imports this module
+    return workflow_cards.runs_of(spec)
 
 
 def card(conn: psycopg.Connection, preset_id: str, *, viewer_is_admin: bool = False, user: dict | None = None) -> dict | None:
@@ -290,6 +296,7 @@ def card(conn: psycopg.Connection, preset_id: str, *, viewer_is_admin: bool = Fa
            "prompt": ps.render_prompt(spec) if meta.get("mode") != "import" else None,
            "schema_id": ps.schema_id(spec), "card_url": card_url(pid), "tile_url": tile_url(pid),
            "workflows": _part_of(pid),                            # the listed workflows this preset is a part of
+           "runs": _runs_of(spec),                                # a preset a workflow makes here: its steps and calls per paper
            **_release_summary(conn, pid, spec),
            "datasets": datasets, "dashboards": dash,
            "papers": {"related": [r for r in cm["related"] if r.get("kind") in ("paper", "preregistration")],

@@ -37,14 +37,50 @@ def listed(brand: brands.Brand | None = None) -> dict[str, dict]:
 def by_preset(brand: brands.Brand | None = None) -> dict[str, list[dict]]:
     """The listed workflows each preset is a part of — ``{preset id: [{id, title}]}``, a renamed
     preset under its current id: a workflow runs a preset in an extract step, or writes its
-    documents under it in a compute step."""
+    documents under it in a compute step; and a preset cut from a workflow's steps names that
+    workflow itself (``meta.part_of``)."""
     from . import presets
+    shown = listed(brand)
     out: dict[str, list[dict]] = {}
-    for wid, spec in listed(brand).items():
+    for wid, spec in shown.items():
         item = {"id": wid, "title": (spec.get("meta") or {}).get("title") or wid}
         for pid in dict.fromkeys(presets.resolve_id(ws.preset_base(pin)) for _step, pin in ws.pins(spec)):
             out.setdefault(pid, []).append(item)
+    for pid, pspec in presets.load_all().items():
+        for wid in (pspec.get("meta") or {}).get("part_of") or []:
+            if wid in shown and not any(x["id"] == wid for x in out.get(pid, [])):
+                out.setdefault(pid, []).append({"id": wid, "title": (shown[wid].get("meta") or {}).get("title") or wid})
     return out
+
+
+def preset_workflows() -> dict[str, str]:
+    """``{workflow id: preset id}`` for the bundled presets whose records a workflow makes
+    (``meta.workflow``) and whose workflow is installed."""
+    from . import presets
+    out = {}
+    for pid, pspec in presets.load_all().items():
+        wid = ps.runs_as(pspec)
+        if wid and workflows.get_workflow(wid) is not None:
+            out[wid] = pid
+    return out
+
+
+def runs_of(pspec: dict) -> dict | None:
+    """What a preset that names a workflow runs for a paper: ``{workflow, contract, steps:
+    [{id, kind, label, help, calls}], calls}`` — the steps in order (the release left out), the
+    model calls each takes per paper and their sum. None when it names none, or one that is not
+    installed."""
+    wid = ps.runs_as(pspec)
+    spec = workflows.get_workflow(wid) if wid else None
+    if spec is None:
+        return None
+    steps = []
+    for st in spec.get("steps") or []:
+        if st.get("kind") == "release":
+            continue
+        calls = workflows.calls_per_paper(spec, st["id"]) if st.get("kind") in ("pass", "extract", "agent") else 0
+        steps.append({"id": st["id"], "kind": st.get("kind"), "label": st.get("label") or st["id"], "help": st.get("help"), "calls": int(calls or 0)})
+    return {"workflow": wid, "contract": ws.workflow_id(spec), "steps": steps, "calls": sum(s["calls"] for s in steps)}
 
 
 def card_url(workflow_id: str) -> str:

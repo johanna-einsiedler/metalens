@@ -2,8 +2,10 @@
 """Write the three part presets of the GenAI-at-work chain — the study's design, the units of
 the estimates, the estimates — from the whole contract (``genai-work-extraction.json``): each
 is a cut of its fields, word for word, so a part's data reads like the same fields of a whole
-record. Re-run after the contract changes; ``tests/test_genai_parts.py`` fails while a file
-here differs from what this script writes.
+record. And the workflow each runs as: the chain's own pass steps up to that part, each read
+once, at the pins the chain names (``genai-work-chain.json``), then the compute that writes
+the document. Re-run after the contract or a pass pin changes; ``tests/test_genai_parts.py``
+fails while a file here differs from what this script writes.
 
     .venv/bin/python scripts/genai_part_presets.py          # write the three files
     .venv/bin/python scripts/genai_part_presets.py --check  # exit 1 when a file is out of date
@@ -48,6 +50,8 @@ PARTS = {
         "keywords": ["generative AI", "work", "study design", "experiments", "evidence synthesis"],
         "paper": STUDY, "task": [*TASK_HEAD, "task_label", "soc_major_group", "task_structure", "task_embodiment", "task_notes"],
         "children": {"arms": ("-", ["compared_with"])}, "grid_rows": "arms",
+        "passes": ["exhibits", "estimands", "design"], "role": "design", "fn": "genai_work.part_design", "step_label": "Study design",
+        "step_help": "the study's design variables, each task's category and each arm's sample and AI from the readings, every value with its quote verified against the page text",
     },
     "genai-work-units": {
         "title": "GenAI at work — units of the estimates",
@@ -59,6 +63,8 @@ PARTS = {
         "keywords": ["generative AI", "work", "estimands", "experiments", "evidence synthesis"],
         "paper": [], "task": TASK_HEAD,
         "children": {"arms": ("+", ARMS_OF_UNITS), "outcomes": ALL, "estimands": ESTIMANDS}, "grid_rows": "estimands",
+        "passes": ["exhibits", "estimands"], "role": "units", "fn": "genai_work.part_units", "step_label": "Units of the estimates",
+        "step_help": "the tasks, the arms of each, the outcomes and one row per estimand from the reading, with canonical ids and every quote verified against the page text",
     },
     "genai-work-estimates": {
         "title": "GenAI at work — estimates",
@@ -71,9 +77,19 @@ PARTS = {
         "keywords": ["generative AI", "work", "effect sizes", "experiments", "evidence synthesis"],
         "paper": [], "task": TASK_HEAD,
         "children": {"arms": ("+", ARMS_OF_UNITS), "outcomes": ALL, "results": ALL}, "grid_rows": "results",
+        "passes": ["exhibits", "estimands", "estimates"], "role": "estimates", "fn": "genai_work.part_estimates", "step_label": "Estimates",
+        "step_help": "the units with one reference row and one contrast row per estimate from the readings: the derived cells, the canonical ids, every number checked against its quote and every quote against the page text",
     },
 }
 TAB_LABEL = {"arms": "Arms", "outcomes": "Outcomes", "results": "Results", "estimands": "Estimands"}
+DOC_STEP = "document"                          # the step that writes a part's document (a pass step may carry the part's own name)
+# a pass step of a part: the chain's step at the chain's pin, read once (no second reading, no matcher)
+PASS_HELP = {
+    "exhibits": "every table and figure transcribed as printed — captions, panels, headers, rows, the figures' numbers — and the numbers of the text; read once",
+    "estimands": "the tasks, the arms of each (the reference arm first), the outcomes and one estimand per task × arm × reference × outcome × subgroup × horizon, each with its sentence; read once",
+    "estimates": "every estimate of every estimand read from the exhibits with its numbers as printed, its cell, its role and the sentence that states it; a long list asked in parts; read once",
+    "design": "the study's design variables, each task's category and complexity descriptions, each arm's sample and AI, every cell with its quote; read once",
+}
 
 
 def _pick(fields: list[dict], names: list[str], what: str) -> list[dict]:
@@ -132,17 +148,51 @@ def build(pid: str, whole: dict, authors: list[dict]) -> dict:
             "paper": {"fields": paper}, "entries": ent, "confidence": conf, "display": display}
 
 
-def render() -> dict[str, str]:
+def workflow(pid: str, preset: dict, chain: dict) -> dict:
+    """The workflow a part runs as: the chain's pass steps it needs, in the chain's order and at
+    the chain's pins, each read once; the compute that writes the part's document under the
+    part's preset; the contract check; the release."""
+    sys.path.insert(0, str(ROOT))
+    from paperlens import preset_spec as ps  # noqa: PLC0415
+    part = PARTS[pid]
+    by = {st["id"]: st for st in chain["steps"]}
+    steps = []
+    for name in part["passes"]:
+        src = by[name]
+        steps.append({"id": name, "kind": "pass", "label": src["label"], "pass": src["pass"],
+                      **({"reads": [r for r in src["reads"] if r in part["passes"]]} if src.get("reads") else {}), "help": PASS_HELP[name]})
+    steps.append({"id": DOC_STEP, "kind": "compute", "label": part["step_label"], "fn": part["fn"], "reads": list(part["passes"]),
+                  "preset": ps.schema_id(ps.normalize(copy.deepcopy(preset))), "dataset": part["role"], "help": part["step_help"]})
+    steps.append({"id": "contract", "kind": "check", "label": "Contract check", "check": "schema", "over": [DOC_STEP], "on_fail": "note", "severity": "error",
+                  "help": "the declared fields, types and options of the document re-checked on the values as stored"})
+    steps.append({"id": "release", "kind": "release", "label": "Release", "gate": [DOC_STEP]})
+    meta = preset["meta"]
+    return {"format": 1, "id": pid, "version": 1,
+            "meta": {"title": meta["title"], "tagline": meta["tagline"], "hidden": True, "brands": list(meta["brands"]),
+                     "authors": copy.deepcopy(meta["authors"]), "keywords": list(meta["keywords"]), "license": meta["license"],
+                     "description": f"What the preset {pid} runs for a paper: {len(part['passes'])} steps of the GenAI-at-work workflow ({CHAIN}), each read once, "
+                                    "then the document assembled from them in code. Not listed among the workflows: it is reached through its preset."},
+            "dataset": copy.deepcopy(chain["dataset"]), "steps": steps}
+
+
+def render() -> dict[Path, str]:
     whole = json.loads((PRESETS / f"{WHOLE}.json").read_text(encoding="utf-8"))
-    authors = (json.loads((WORKFLOWS / f"{CHAIN}.json").read_text(encoding="utf-8")).get("meta") or {}).get("authors") or []
-    return {pid: json.dumps(build(pid, whole, authors), indent=2, ensure_ascii=False) + "\n" for pid in PARTS}
+    chain = json.loads((WORKFLOWS / f"{CHAIN}.json").read_text(encoding="utf-8"))
+    authors = (chain.get("meta") or {}).get("authors") or []
+    out: dict[Path, str] = {}
+    for pid in PARTS:
+        preset = build(pid, whole, authors)
+        out[PRESETS / f"{pid}.json"] = json.dumps(preset, indent=2, ensure_ascii=False) + "\n"
+        card = PRESETS / f"{pid}.card.md"                           # the pin is over the contract, the card is not part of it
+        out[WORKFLOWS / f"{pid}.json"] = json.dumps(workflow(pid, {**preset, "card": {"text": card.read_text(encoding="utf-8") if card.exists() else "-"}}, chain),
+                                                    indent=2, ensure_ascii=False) + "\n"
+    return out
 
 
 def main() -> int:
     check = "--check" in sys.argv[1:]
     stale = []
-    for pid, text in render().items():
-        path = PRESETS / f"{pid}.json"
+    for path, text in render().items():
         if check:
             if not path.exists() or path.read_text(encoding="utf-8") != text:
                 stale.append(path.name)
