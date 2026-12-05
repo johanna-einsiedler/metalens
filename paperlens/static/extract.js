@@ -458,6 +458,7 @@ function setupSummary(s) {
 // steps, and Run first makes the project its papers run in, then goes on as a workflow run.
 function pickedPart() {
   if (task !== "workflow" || !presetId) return null;
+  if (ADD_DATASET && !ADD_DATASET.part) return null;      // adding papers to a dataset that exists: its own workflow runs, no new project
   const p = presets.find((x) => x.preset_id === presetId);
   return p && p.runs ? p : null;
 }
