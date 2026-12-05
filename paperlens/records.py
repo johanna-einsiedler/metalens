@@ -829,19 +829,29 @@ def _findings_for(conn: psycopg.Connection, document_id: str) -> list[dict]:
         return []
 
 
+OWN_COPY = "view:"          # ``source_job_id`` of a reader's own copy of a public dataset's paper: "view:<the paper's document id>"
+
+
+def own_copy_of(source_job_id) -> str | None:
+    """The document a reader's own copy was made from, read from the copy's ``source_job_id``."""
+    s = source_job_id if isinstance(source_job_id, str) else ""
+    return s[len(OWN_COPY):] if s.startswith(OWN_COPY) and _is_uuid(s[len(OWN_COPY):]) else None
+
+
 def document_view(conn: psycopg.Connection, document_id: str, *, store=None) -> dict | None:
     """Everything the viewer needs for one document: paper metadata, the resolved
     schema grammar, page-image urls, records, and evidence spans (with rects)."""
     from . import storage
     doc = conn.execute(
         "SELECT paper_id, schema_id, filename, paper_metadata_raw, core_key, core_shape, "
-        "params, issues, prompt_sha256, prompt, role, group_id::text, pass_index, chain FROM extraction_document WHERE id = %s",
+        "params, issues, prompt_sha256, prompt, role, group_id::text, pass_index, chain, source_job_id FROM extraction_document WHERE id = %s",
         (document_id,),
     ).fetchone()
     if doc is None:
         return None
     (paper_id, schema_id, filename, paper_metadata_raw, core_key, core_shape, params, issues, prompt_sha256, prompt,
-     role, group_id, pass_index, chain_doc) = doc
+     role, group_id, pass_index, chain_doc, source_job) = doc
+    view_of = own_copy_of(source_job)
     role = role or "final"
     # a run of a pipeline owns no PDF or page images: it reads the group's final's
     pages_doc = pdf_document_id(conn, document_id) if role == "run" else document_id
@@ -988,7 +998,8 @@ def document_view(conn: psycopg.Connection, document_id: str, *, store=None) -> 
             "document_confidence": conf["top"],         # legacy root-level blocks
             # call chains: a run is reviewed read-only through its final's PDF and pages
             "role": role, "group_id": group_id, "pass_index": pass_index, "chain": chain_doc,
-            "read_only": role == "run", "pages_document_id": pages_doc}
+            # a reader's own copy of a public dataset's paper (made with their PDF) is looked at, not edited
+            "read_only": role == "run" or bool(view_of), "view_of": view_of, "pages_document_id": pages_doc}
 
 
 def _upgraded_field_defs(field_defs: dict | None, core_key: str | None, core_shape: str | None,

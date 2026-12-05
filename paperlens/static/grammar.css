@@ -702,8 +702,32 @@ tr.stg-group.dropped td { color: var(--text-muted); text-decoration: line-throug
 .runsbody .differs { background: var(--conf-med-bg); }
 .ro-banner { padding: 6px 10px; margin-bottom: 8px; font-size: 12.5px; color: #7a5325; background: #fdf3e3;
              border: 1px solid #ecdfc8; border-radius: var(--radius-sm); }
+/* a reader's document (a public dataset's paper, or their own copy of it with their PDF): nothing to give a verdict
+   on, mark, add, delete or save; the field controls are switched off in workspace.js (lockForReader). Their own copy
+   (reader-own) is theirs to delete; the dataset's paper (reader-public) has no pages for the PDF tools to work on */
+body.reader .verify, body.reader .vbtn, body.reader .verify-foot, body.reader .recdel, body.reader .rv-addrow, body.reader .rv-rowdel,
+body.reader .rv-rowsel, body.reader .rv-rowdel-sel, body.reader #addfinding, body.reader-public .pdftools, body.reader .rv-cand:not([disabled]),
+body.reader #pdfmark, body.reader .stg-mark, body.reader .stg-marks, body.reader #stg-verifyall, body.reader .stg-addtask, body.reader .stg-copy,
+body.reader #empty-add, body.reader .sh-addrow, body.reader .sh-rowtools, body.reader .tc-coldel, body.reader .tc-note,
+body.reader .chain-addres, body.reader .chain-resdel, body.reader .chain-editbtn, body.reader .histbtn, body.reader .sh-rowdel, body.reader .sh-typebtn,
+body.reader button#dlsave, body.reader #dsdl, body.reader #dlrawresp { display: none !important; }
+body.reader #panel select:disabled, body.reader #panel input:disabled, body.reader #panel textarea:disabled { opacity: 1; color: inherit; cursor: default; }
+.reader-banner { margin: 8px 0; }
+/* a public dataset's paper, for a reader who brings its PDF (workspace.js, mountOwnPdf) */
+.ownpdf { max-width: 520px; margin: 48px auto; padding: 22px 24px; border: 1.5px dashed var(--line, #d7dde5); border-radius: 12px; background: #fff; font-size: 14px; line-height: 1.5; }
+.ownpdf h3 { margin: 0 0 8px; font-size: 17px; }
+.ownpdf p { margin: 0 0 10px; }
+.ownpdf .ownpdf-paper { font-size: 13px; padding: 8px 10px; background: #f5f7fa; border-radius: 8px; }
+.ownpdf .ownpdf-legal { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; cursor: pointer; }
+.ownpdf .ownpdf-legal input { margin-top: 2px; flex: none; }
+.ownpdf .ownpdf-pick { cursor: pointer; }
+.ownpdf .ownpdf-or { font-size: 13px; margin-left: 8px; }
+.ownpdf #ownpdf-msg { margin: 10px 0 0; min-height: 1.2em; }
+.ownpdf .ownpdf-fine { font-size: 12.5px; margin: 10px 0 0; }
+.ownpdf.over { border-color: var(--accent, #1f4e63); background: #f2f8fa; }
+.ownpdf.busy .ownpdf-pick, .ownpdf.busy .ownpdf-or { opacity: .45; pointer-events: none; }
 body.ro .verify, body.ro .recdel, body.ro .rv-addrow, body.ro .rv-rowdel, body.ro .rv-rowsel, body.ro .rv-rowdel-sel,
-body.ro #addfinding, body.ro #deldoc, body.ro .rv-cand:not([disabled]) { display: none !important; }
+body.ro #addfinding, body.ro:not(.reader-own) #deldoc, body.ro .rv-cand:not([disabled]) { display: none !important; }
 /* coders (paperlens/coders.py): a coder changes values and gives verdicts in their own coding, never the shape of the data;
    the owner sees a chip per coding on each record and may look at one coder's coding (read-only) */
 body.coder .recdel, body.coder #deldoc, body.coder #addfinding, body.coder .stg-addtask, body.coder .stg-copy, body.coder #empty-add,

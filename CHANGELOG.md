@@ -64,6 +64,23 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   prompt) and `meta.part_of` (the listed workflows it is a part of). `POST /api/presets/{id}/project` makes the
   project. `scripts/genai_part_presets.py` writes the three presets and their workflows from the whole contract.
 
+### A public dataset's papers in the review screen, with the reader's own PDF
+
+- "Review" on a public dataset's page now opens for everyone, not only for the owner and the coders. A visitor
+  sees the paper in the review screen as the reviewers do, read-only: its records and the quotation each value was
+  read from (cut to 200 characters, as everywhere in public), and the dataset's other papers in the side bar. No
+  page of the PDF is shown: the PDFs stay with the dataset's owner and coders.
+- Where the pages would be, the visitor can add the paper's PDF themselves. The pages are rendered, every quoted
+  passage is found and highlighted on them, and the review screen opens on a view of their own. That view is
+  read-only, is not part of the dataset, and nobody else sees the PDF: with an account it stays among their
+  papers until they delete it, logged out it is deleted two hours after their last activity. Lawful access is
+  confirmed before the upload, as on the other upload pages. A PDF added before is offered again; a PDF in which
+  fewer than half of the passages are found is named as probably the wrong paper or version.
+- Editing, verifying, flagging, marking and deleting stay with the owner and the coders of a dataset: a reader's
+  screen shows no such control in any of the review layouts. The server refuses a reader's change of a value, an
+  added or removed entry, a mark and a deletion, as before.
+- No model is called: the copy holds what the dataset publishes, and the PDF is only searched for the passages.
+
 ### The economics workflow runs from the PDF
 
 - *Economics articles: tables and claims* is now `econ-chain` (version 1, `econ-chain@6a0b387c`): add PDFs to a

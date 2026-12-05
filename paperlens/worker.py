@@ -283,8 +283,11 @@ async def compute_job(ctx: dict, run_id: str, step_id: str, pdf_sha256: str) -> 
 async def ingest_pdf_job(ctx: dict, pdf_b64: str, text: str, *, usage: dict | None = None,
                          made_by: str = "imported", schema_id: str | None = None,
                          session_id: str | None = None, owner_user_id: str | None = None,
-                         filename: str | None = None, dataset_id: str | None = None) -> dict:
+                         filename: str | None = None, dataset_id: str | None = None,
+                         view_of: str | None = None) -> dict:
     """A queued import: ``extract_job`` minus the model call, the canonical JSON supplied.
+    ``view_of`` names the public dataset's document this is a reader's own copy of (app.py,
+    ``/api/documents/{id}/with-pdf``); the copy says so where another import keeps its job id.
     Rendering the pages is the expensive part — in the web process it held the web machine's
     one CPU for every visitor while a dataset came in; here it runs beside the extractions.
     The web process validated the JSON and minted the schema row before enqueuing, so a
@@ -302,7 +305,7 @@ async def ingest_pdf_job(ctx: dict, pdf_b64: str, text: str, *, usage: dict | No
             result = extract.import_supplied(
                 conn, pdf_bytes, text=text, usage=usage, made_by=made_by, schema_id=schema_id,
                 spec=spec, session_id=session_id, owner_user_id=owner_user_id, filename=filename,
-                source_job_id=ctx.get("job_id"))
+                source_job_id=(records.OWN_COPY + view_of) if view_of else ctx.get("job_id"))
             # as extract_job: attach the finished document to its dataset here, best-effort — the
             # import succeeded, so never fail or retry the job over the link
             if dataset_id and isinstance(result, dict) and result.get("document_id"):
