@@ -105,6 +105,7 @@ def test_with_their_own_pdf_a_visitor_gets_a_copy_with_pages_and_highlights(monk
     assert up(visitor, data=b"not a pdf at all").status_code == 422
     n_before = conn.execute("SELECT count(DISTINCT document_id) FROM record WHERE dataset_id = %s::uuid", (ds,)).fetchone()[0]
 
+    assert c.get(f"/api/documents/{doc}/view", headers=visitor).json()["public_view"]["own_copy"] is None
     made = up(visitor).json()
     assert made["queued"] is False and made["document_id"] != doc and made["n_pages"] == 1   # no queue in the tests: made at once
     copy = c.get(f"/api/documents/{made['document_id']}/view", headers=visitor).json()
@@ -118,10 +119,19 @@ def test_with_their_own_pdf_a_visitor_gets_a_copy_with_pages_and_highlights(monk
     assert conn.execute("SELECT count(DISTINCT document_id) FROM record WHERE dataset_id = %s::uuid", (ds,)).fetchone()[0] == n_before
     assert conn.execute("SELECT count(*) FROM record WHERE document_id = %s::uuid AND dataset_id IS NOT NULL", (made["document_id"],)).fetchone()[0] == 0
     assert conn.execute("SELECT source_job_id, session_id FROM extraction_document WHERE id = %s::uuid", (made["document_id"],)).fetchone() == ("view:" + doc, visitor["X-Session-Id"])
+    # the paper's page offers them their copy again, and nobody else's
+    assert c.get(f"/api/documents/{doc}/view", headers=visitor).json()["public_view"]["own_copy"] == made["document_id"]
+    assert c.get(f"/api/documents/{doc}/view", headers=other).json()["public_view"]["own_copy"] is None
     # the owner's document is as it was
     mine = c.get(f"/api/documents/{doc}/view", headers=owner).json()
     assert mine["read_only"] is False and mine.get("view_of") is None and any(e["snippet"] == LONG for e in mine["evidence"])
-    records.delete_document(conn, made["document_id"])
+    # the copy is theirs to delete (not the next visitor's); the dataset's paper stays
+    assert c.delete(f"/api/documents/{made['document_id']}", headers=other).status_code in (403, 404)
+    assert c.delete(f"/api/documents/{doc}", headers=visitor).status_code in (403, 404)
+    assert c.delete(f"/api/documents/{made['document_id']}", headers=visitor).status_code == 200
+    assert c.get(f"/api/documents/{made['document_id']}/view", headers=visitor).status_code == 404
+    after = c.get(f"/api/documents/{doc}/view", headers=visitor).json()
+    assert after["public_view"]["own_copy"] is None and len(after["records"]) == 2
     records.clear_dataset_documents(conn, ds); records.delete_dataset(conn, ds); conn.close()
 
 

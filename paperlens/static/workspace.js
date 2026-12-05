@@ -1061,6 +1061,8 @@ async function load(docId) {
   document.body.classList.toggle("ro", RO);
   document.body.classList.toggle("coder", CODER);
   document.body.classList.toggle("reader", READER);
+  document.body.classList.toggle("reader-public", !!DATA.public_view);   // no pages: the PDF tools go
+  document.body.classList.toggle("reader-own", !!DATA.view_of);          // their own copy: read-only, but theirs to delete
   const stored = (() => { try { return localStorage.getItem("metalens_triage"); } catch { return null; } })();
   if (!TRIAGE_FROM_URL && !stored && VM.triage === "low_confidence_first") TRIAGE = "low_conf";
   if (!TRIAGE_FROM_URL && !stored && VM.triage === "contested_first" && hasChain()) TRIAGE = "contested";
@@ -1636,7 +1638,8 @@ function mountOwnPdf(docId) {
       <p>Each value comes with the passage it was read from. Metalens does not publish the papers themselves, so there are no pages to show here.</p>
       <p><b>Have this paper’s PDF?</b> Add it and the pages open here, with every quoted passage highlighted where it stands.</p>
       ${paper.title ? `<p class="ownpdf-paper">${esc(paper.title)}${doi ? ` · <a href="https://doi.org/${esc(doi)}" target="_blank" rel="noopener">doi.org/${esc(doi)} ↗</a>` : ""}</p>` : ""}
-      <label class="btn btn-primary ownpdf-pick"><input type="file" id="ownpdf-file" accept="application/pdf,.pdf" hidden/>Choose the PDF</label>
+      ${DATA.public_view.own_copy ? `<p class="ownpdf-again">You added this paper’s PDF before: <a class="btn btn-primary" id="ownpdf-open" href="/workspace?doc=${encodeURIComponent(DATA.public_view.own_copy)}">Open your view</a></p>` : ""}
+      <label class="btn ${DATA.public_view.own_copy ? "btn-ghost" : "btn-primary"} ownpdf-pick"><input type="file" id="ownpdf-file" accept="application/pdf,.pdf" hidden/>${DATA.public_view.own_copy ? "Choose another PDF" : "Choose the PDF"}</label>
       <span class="muted ownpdf-or">or drop it here</span>
       <p class="muted" id="ownpdf-msg"></p>
       <p class="muted ownpdf-fine">The PDF is used for your own view only: it is not added to the dataset and nobody else sees it${ACCOUNT ? "" : `. Logged out, it is deleted after you leave (see the <a href="/faq">FAQ</a>)`}. You can look, not edit.</p>
@@ -2836,8 +2839,11 @@ async function gridCellClick(cell, cov) {
 }
 
 async function doDelete() {
-  if (!confirm("Delete this document, its records, and its stored PDF + page images? This cannot be undone.")) return;
-  try { await api.deleteDocument(DATA.document_id); location.href = "/workspace"; }
+  if (!confirm(DATA.view_of ? "Delete your view of this paper: the PDF you added and its page images? The paper stays in its dataset."
+    : "Delete this document, its records, and its stored PDF + page images? This cannot be undone.")) return;
+  // a reader's own copy: back to the paper in its dataset
+  const back = DATA.view_of && DATA.view_of.document_id ? `/workspace?doc=${encodeURIComponent(DATA.view_of.document_id)}` : "/workspace";
+  try { await api.deleteDocument(DATA.document_id); location.href = back; }
   catch (e) { alert("delete failed: " + e.message); }
 }
 

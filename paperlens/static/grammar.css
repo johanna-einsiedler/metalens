@@ -703,9 +703,10 @@ tr.stg-group.dropped td { color: var(--text-muted); text-decoration: line-throug
 .ro-banner { padding: 6px 10px; margin-bottom: 8px; font-size: 12.5px; color: #7a5325; background: #fdf3e3;
              border: 1px solid #ecdfc8; border-radius: var(--radius-sm); }
 /* a reader's document (a public dataset's paper, or their own copy of it with their PDF): nothing to give a verdict
-   on, mark, add, delete or save; the field controls are switched off in workspace.js (lockForReader) */
+   on, mark, add, delete or save; the field controls are switched off in workspace.js (lockForReader). Their own copy
+   (reader-own) is theirs to delete; the dataset's paper (reader-public) has no pages for the PDF tools to work on */
 body.reader .verify, body.reader .vbtn, body.reader .verify-foot, body.reader .recdel, body.reader .rv-addrow, body.reader .rv-rowdel,
-body.reader .rv-rowsel, body.reader .rv-rowdel-sel, body.reader #addfinding, body.reader #deldoc, body.reader .rv-cand:not([disabled]),
+body.reader .rv-rowsel, body.reader .rv-rowdel-sel, body.reader #addfinding, body.reader-public .pdftools, body.reader .rv-cand:not([disabled]),
 body.reader #pdfmark, body.reader .stg-mark, body.reader .stg-marks, body.reader #stg-verifyall, body.reader .stg-addtask, body.reader .stg-copy,
 body.reader #empty-add, body.reader .sh-addrow, body.reader .sh-rowtools, body.reader .tc-coldel, body.reader .tc-note,
 body.reader .chain-addres, body.reader .chain-resdel, body.reader .chain-editbtn, body.reader .histbtn, body.reader .sh-rowdel, body.reader .sh-typebtn,
@@ -724,7 +725,7 @@ body.reader #panel select:disabled, body.reader #panel input:disabled, body.read
 .ownpdf.over { border-color: var(--accent, #1f4e63); background: #f2f8fa; }
 .ownpdf.busy .ownpdf-pick, .ownpdf.busy .ownpdf-or { opacity: .45; pointer-events: none; }
 body.ro .verify, body.ro .recdel, body.ro .rv-addrow, body.ro .rv-rowdel, body.ro .rv-rowsel, body.ro .rv-rowdel-sel,
-body.ro #addfinding, body.ro #deldoc, body.ro .rv-cand:not([disabled]) { display: none !important; }
+body.ro #addfinding, body.ro:not(.reader-own) #deldoc, body.ro .rv-cand:not([disabled]) { display: none !important; }
 /* coders (paperlens/coders.py): a coder changes values and gives verdicts in their own coding, never the shape of the data;
    the owner sees a chip per coding on each record and may look at one coder's coding (read-only) */
 body.coder .recdel, body.coder #deldoc, body.coder #addfinding, body.coder .stg-addtask, body.coder .stg-copy, body.coder #empty-add,

@@ -705,6 +705,21 @@ def _public_view(v: dict, ds: dict) -> dict:
 _OWN_PDF_MAX = 60 * 1024 * 1024                 # a reader's PDF for their own copy: papers are a few MB, scans some tens
 
 
+def _own_copy(db, document_id: str, who: Principal) -> str | None:
+    """The caller's latest copy of a public dataset's paper with their own PDF (``/with-pdf``),
+    so the page offers it again in place of a second upload. An account's copy is found through
+    the account only, a logged-out one through its browser session (as records._owns)."""
+    if who.user_id:
+        mine, arg = "owner_user_id = %s::uuid", who.user_id
+    elif who.session_id:
+        mine, arg = "owner_user_id IS NULL AND session_id = %s", who.session_id
+    else:
+        return None
+    row = db.execute(f"SELECT id::text FROM extraction_document WHERE source_job_id = %s AND {mine} ORDER BY created_at DESC LIMIT 1",
+                     (records.OWN_COPY + document_id, arg)).fetchone()
+    return row[0] if row else None
+
+
 @app.post("/api/documents/{document_id}/with-pdf")
 def document_with_own_pdf(document_id: str, pdf: UploadFile = File(...), db=Depends(get_db),
                           who: Principal = Depends(principal)) -> dict:
@@ -756,7 +771,9 @@ def document_view(document_id: str, coder: str | None = None, task: str | None =
         v = records.document_view(db, document_id) if pub else None
         if v is None:
             raise HTTPException(status_code=404, detail="Document not found.")
-        return _public_view(v, pub)
+        out = _public_view(v, pub)
+        out["public_view"]["own_copy"] = _own_copy(db, document_id, who)   # the PDF they brought before, if any
+        return out
     v = records.document_view(db, document_id)
     if v is None:
         raise HTTPException(status_code=404, detail="Document not found.")
