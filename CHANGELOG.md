@@ -21,6 +21,9 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   keep the whole width.
 - The link above the title leads a logged-out visitor back to the Data Catalogue. "My Workspace" shows only
   with an account (or on a local install, which has one owner).
+- A dataset imported from the datasets repository takes text edits made on GitHub. When only its
+  `metadata.json` changed (title, description, readme, keywords, citation, badge), the hourly sync updates
+  those and leaves the papers as they are. Before, nothing happened until the records file changed too.
 
 ### Storing a paper takes a handful of database round trips
 

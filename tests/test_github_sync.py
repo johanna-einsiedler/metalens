@@ -114,6 +114,40 @@ def test_sync_publishes_merged_and_imports_github_only_datasets() -> None:
     conn.commit(); conn.close()
 
 
+def test_texts_edited_on_github_reach_an_imported_dataset_without_a_second_import() -> None:
+    """``metadata.json`` alone changed (a title, a sentence in the description, the citation, the
+    badge): the imported dataset takes the new texts and keeps its papers as they are."""
+    if not _db_ok():
+        import pytest; pytest.skip("no Postgres")
+    conn = records.connect(); records.init_db(conn)
+    slug = f"texts-{uuid.uuid4().hex[:6]}"
+    meta, res = _material(slug, "Working title", n_papers=2, badge="ai_only")
+    files = {f"datasets/{slug}/metadata.json": (meta, "m1"), f"datasets/{slug}/results.json": (res, "r1")}
+    assert github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")["imported"] == 1
+    ds = records.dataset_by_slug(conn, slug)
+    docs = lambda: sorted(str(r[0]) for r in conn.execute("SELECT DISTINCT document_id FROM record WHERE dataset_id = %s::uuid", (ds["id"],)).fetchall())
+    before = docs()
+    assert github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")["updated"] == 0     # nothing edited: nothing touched
+
+    meta2 = {**meta, "title": "The title it should have", "description": "36 of 100 papers checked by two coders.", "readme": "## New",
+             "keywords": ["one"], "citation": "A. Author (2026). The title it should have.",
+             "credibility": {**meta["credibility"], "tier": "sample_verified", "label": "Sample-verified"}}
+    files[f"datasets/{slug}/metadata.json"] = (meta2, "m2")
+    out = github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")
+    assert out["updated"] == 1 and out["reimported"] == 0 and out["imported"] == 0
+    now = records.dataset_by_slug(conn, slug)
+    assert now["id"] == ds["id"] and now["slug"] == slug                                    # the address stays
+    assert now["title"] == "The title it should have" and now["description"] == "36 of 100 papers checked by two coders."
+    assert now["readme"] == "## New" and now["keywords"] == ["one"] and now["citation"] == "A. Author (2026). The title it should have."
+    assert docs() == before                                                                  # the same documents: no second import
+    pub = {d["id"]: d for d in records.public_datasets_with_badges(conn)}
+    assert pub[ds["id"]]["credibility"]["tier"] == "sample_verified"                          # the badge as published now
+    out = github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")
+    assert out["updated"] == 0                                                               # taken once
+    records.clear_dataset_documents(conn, ds["id"]); records.delete_dataset(conn, ds["id"])
+    conn.commit(); conn.close()
+
+
 def test_pending_dataset_is_not_listed_until_merged() -> None:
     if not _db_ok():
         import pytest; pytest.skip("no Postgres")
