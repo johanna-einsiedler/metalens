@@ -128,7 +128,7 @@ def public_row(rel: dict) -> dict:
 
 
 def _what(spec: dict) -> str:
-    return "import schema" if (spec.get("meta") or {}).get("mode") == "import" else "extraction preset"
+    return "import schema" if ps.made_elsewhere(spec) else "extraction preset"
 
 
 def citation(spec: dict, rel: dict | None, *, concept_doi: str | None, url: str) -> str:

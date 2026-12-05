@@ -5,6 +5,7 @@
 // this page only presents them.
 import { api } from "/static/api.js";
 import { esc, renderMarkdown } from "/static/grammar.js";
+import { stepDocBody } from "/static/step_doc.js";
 
 const $ = (s) => document.querySelector(s);
 const body = $("#pe-body");
@@ -65,18 +66,20 @@ function render() {
   const iface = sections["validation-interface"];      // the review panel on a real page — a card may show one
   const extra = order.filter((k) => !known.has(k));
   const latest = c.latest;
+  const elsewhere = c.mode === "import" && !c.runs;   // records made outside Metalens and imported; with `runs`, steps of a workflow make them here
   const badges = [
     latest ? `<span class="badge tier-human_verified">v${latest.number}${latest.doi ? ` · ${testDoi(latest.doi) ? "test " : ""}DOI ${esc(latest.doi)}` : ""}</span>` : `<span class="badge">unreleased</span>`,
-    c.mode === "import" ? `<span class="badge">import schema</span>` : "",
+    elsewhere ? `<span class="badge">import schema</span>` : "",
+    c.runs ? `<span class="badge" title="several steps make its records, each reading the paper once">${c.runs.calls} model call${c.runs.calls === 1 ? "" : "s"} per paper</span>` : "",
     c.hidden ? `<span class="badge" title="selected inside the MASEMiner builder, not from the extract picker">builder-only</span>` : "",
     `<code title="the content-addressed id of the current declaration">${esc(c.schema_id)}</code>`,
     c.license ? `<span class="muted">${esc(c.license)}</span>` : "",
   ].filter(Boolean).join(" ");
   const authors = (c.authors || []).map((a) => `<span class="pc-author">${esc(name(a))}${a.orcid ? ` <a class="pc-orcid" href="https://orcid.org/${esc(a.orcid)}" target="_blank" rel="noopener" title="ORCID ${esc(a.orcid)}">iD</a>` : ""}${a.affiliation ? ` <span class="muted">· ${esc(a.affiliation)}</span>` : ""}</span>`).join("");
   const kws = (c.keywords || []).length ? `<div class="ds-kws">${c.keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join("")}</div>` : "";
-  const useHref = c.mode === "import" ? "/import" : `/extract?preset=${encodeURIComponent(c.hidden && c.id === "masem-indirect" ? "masem-direct" : c.id)}`;
+  const useHref = elsewhere ? "/import" : `/extract?preset=${encodeURIComponent(c.hidden && c.id === "masem-indirect" ? "masem-direct" : c.id)}`;
   const actions = [
-    c.mode === "import" ? `<a class="btn btn-primary btn-sm" href="${useHref}">Import into this schema</a>` : `<a class="btn btn-primary btn-sm" href="${useHref}">Use this preset</a>`,
+    elsewhere ? `<a class="btn btn-primary btn-sm" href="${useHref}">Import into this schema</a>` : `<a class="btn btn-primary btn-sm" href="${useHref}">Use this preset</a>`,
     ME && ME.email ? `<a class="btn btn-ghost btn-sm" href="/preset?id=${encodeURIComponent(c.id)}&edit=1">Duplicate as a personal preset</a>` : "",
     c.viewer && c.viewer.is_admin ? `<a class="btn btn-ghost btn-sm" href="/projects#curated" title="releases and DOIs are cut in your workspace">Manage releases</a>` : "",
   ].filter(Boolean).join("");
@@ -94,8 +97,8 @@ function render() {
     ${citeTop(c)}
     <nav class="pc-toc">${toc}</nav>
     <section id="introduction"><h2>Introduction</h2>${md((sections.introduction || {}).body) || `<p class="md">${esc(c.description || "")}</p>`}</section>
-    <section id="how"><h2>How it extracts</h2>${md((sections["how-it-extracts"] || {}).body)}${howGenerated(c)}</section>
-    ${iface ? `<section id="interface"><h2>${esc(iface.title)}</h2>${md(iface.body)}<p class="pc-use"><a class="btn btn-primary btn-sm" href="${useHref}">${c.mode === "import" ? "Import into this schema" : "Use this preset"}</a></p></section>` : ""}
+    <section id="how"><h2>How it extracts</h2>${md((sections["how-it-extracts"] || {}).body)}${runsHtml(c)}${howGenerated(c)}</section>
+    ${iface ? `<section id="interface"><h2>${esc(iface.title)}</h2>${md(iface.body)}<p class="pc-use"><a class="btn btn-primary btn-sm" href="${useHref}">${elsewhere ? "Import into this schema" : "Use this preset"}</a></p></section>` : ""}
     <section id="fields"><h2>Fields</h2><p class="muted" style="margin:0 0 8px">Generated from the declaration (<code>${esc(c.schema_id)}</code>): every value this preset extracts, with its type, whether it is required, the evidence policy and the confidence group.</p>${renderFieldDocs(c.fields_doc)}${schemaFold(c)}</section>
     <section id="verification"><h2>Verification</h2>${stampHtml(c.stamp && c.stamp.stamp)}${md((sections.verification || {}).body)}${verificationLive(c)}${sections.limitations ? `<h3 class="pc-section-h">Limitations</h3>${md(sections.limitations.body)}` : ""}</section>
     <section id="versions"><h2>Versions and citation</h2>${versions(c)}${sections.changelog ? `<h3 class="pc-section-h">Changelog</h3>${md(sections.changelog.body)}` : ""}</section>
@@ -117,8 +120,29 @@ function render() {
     a.onclick = (e) => { e.preventDefault(); let t = a.querySelector(".pc-tip"); if (t) { t.remove(); return; }
       t = document.createElement("span"); t.className = "pc-tip"; t.textContent = "to be published soon"; a.appendChild(t); setTimeout(() => t.remove(), 2500); };
   });
+  mountRuns(c);
   const copy = $("#pc-cite-copy");
   if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText($("#pc-cite-text").textContent); copy.textContent = "Copied"; } catch { /* clipboard blocked */ } };
+}
+
+// The steps a preset runs (a preset a workflow makes: `c.runs`), in order, each a fold that
+// opens the step's explanation — what it does, how it works, its prompt, its Python.
+function runsHtml(c) {
+  const r = c.runs; if (!r) return "";
+  const n = (k) => `${k} model call${k === 1 ? "" : "s"}`;
+  return `<h3 class="pc-section-h">The steps it runs</h3>
+    <p class="muted" style="margin:0 0 6px">On each paper, one after the other, ${n(r.calls)} in all. Open a step for what it does, its prompt and its code.</p>
+    <ol class="pc-runs">${r.steps.map((s) => `<li><details class="wc-fold pc-run" data-step="${esc(s.id)}"><summary><b>${esc(s.label)}</b> <span class="muted">· ${s.calls ? n(s.calls) : "no model call"}</span></summary><div class="pc-run-body"><p class="muted">Loading…</p></div></details></li>`).join("")}</ol>`;
+}
+function mountRuns(c) {
+  if (!c.runs) return;
+  body.querySelectorAll(".pc-run").forEach((d) => d.addEventListener("toggle", async () => {
+    if (!d.open || d.dataset.loaded) return;
+    d.dataset.loaded = "1";
+    const box = d.querySelector(".pc-run-body");
+    try { box.innerHTML = stepDocBody(await api.workflowStepDoc(c.runs.workflow, d.dataset.step)); }
+    catch (e) { delete d.dataset.loaded; box.innerHTML = `<p class="muted">Couldn’t load this step: ${esc(e.message)}</p>`; }
+  }));
 }
 
 function howGenerated(c) {
@@ -134,7 +158,8 @@ function howGenerated(c) {
 // imported file must look like (one object per paper; type tokens in place of values).
 function schemaFold(c) {
   if (!c.output_schema) return "";
-  const what = c.mode === "import" ? "what an imported file must look like, one object per paper" : "what the prompt asks the model to return, one object per paper";
+  const what = c.runs ? "what its steps write for a paper, one object per paper"
+    : c.mode === "import" ? "what an imported file must look like, one object per paper" : "what the prompt asks the model to return, one object per paper";
   return `<details class="ds-prompt pc-foldable"><summary>The JSON shape of one record — ${what}</summary><div class="md-preview"><pre class="md-code">${esc(JSON.stringify(c.output_schema, null, 2))}</pre></div></details>`;
 }
 

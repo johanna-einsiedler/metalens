@@ -240,8 +240,10 @@
           <section class="acc-step" data-step="3">
             <div class="acc-head"><span class="acc-num">3</span><span class="acc-title">Review prompt</span><span class="acc-sum"></span><span class="acc-chev">▾</span></div>
             <div class="acc-body">
-              <p class="muted" style="font-size:13px">This is the exact prompt sent to the model — edit it if you like.</p>
+              <p class="muted" id="prompt-note" style="font-size:13px">This is the exact prompt sent to the model — edit it if you like.</p>
               <textarea id="prompt" class="promptbox"></textarea>
+              <!-- a preset that runs several steps (each with a prompt of its own): the steps, in place of one prompt -->
+              <div id="partsteps" class="part-steps" hidden></div>
 
               <!-- which model runs this, how many credits are left, and the escape hatch -->
               <div class="model-line">

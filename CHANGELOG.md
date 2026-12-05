@@ -8,6 +8,27 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### Three presets from the GenAI workflow's extraction steps
+
+- Three steps of *GenAI at work — Experiments* can be run on their own, each as a preset: **study design**
+  (`genai-work-design`: the study variables, each task's category, each arm's sample and AI), **units of the
+  estimates** (`genai-work-units`: tasks, arms, outcomes and one row per estimand) and **estimates**
+  (`genai-work-estimates`: one reference row and one contrast row per estimate, the numbers as printed). They are
+  listed under the workflows on the Workflows page ("Part of the workflow GenAI at work — Experiments") and can be
+  picked on "Turn a paper into data" under "Use a pre-built method".
+- A part runs the earlier steps it needs, with the workflow's own prompts unchanged and each step read once: two
+  model calls per paper for the units, three for the design and for the estimates. The record is assembled by the
+  workflow's code (canonical ids, every quote checked against the page text) and cut to the part's fields, which
+  are the whole contract's, word for word. There is no second reading and no review, so the workflow's
+  validation does not carry over; each card says so.
+- On "Turn a paper into data" such a preset shows the steps it runs in place of a prompt. Run makes a project for
+  the papers, plans and starts the run and opens the project page, where the steps are followed. It needs an
+  account (credits or an own API key): the logged-out free paper does not cover a run of several calls.
+- A preset's page lists the steps it runs, each opening the step's explanation, its prompt and its code.
+- The preset format gains `meta.workflow` (the workflow that makes the preset's records; only with an empty
+  prompt) and `meta.part_of` (the listed workflows it is a part of). `POST /api/presets/{id}/project` makes the
+  project. `scripts/genai_part_presets.py` writes the three presets and their workflows from the whole contract.
+
 ### The economics workflow runs from the PDF
 
 - *Economics articles: tables and claims* is now `econ-chain` (version 1, `econ-chain@6a0b387c`): add PDFs to a

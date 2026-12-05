@@ -8,6 +8,6 @@ CHAIN_ID = "genai_work"
 
 
 def register() -> dict[str, dict]:
-    from . import claims, document, match, passes, plan, route
+    from . import claims, document, match, parts, passes, plan, route
     return {**passes.registrations(), **match.registrations(), **claims.registrations(), **plan.registrations(),
-            **document.registrations(), **route.registrations()}
+            **document.registrations(), **route.registrations(), **parts.registrations()}
