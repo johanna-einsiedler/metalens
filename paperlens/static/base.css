@@ -561,6 +561,8 @@ a.acct:hover { color: var(--accent); }
 .wp-preset table { font-size: 12.5px; }
 /* the editor is Metalens's: MASEMiner's pages never link it */
 .brand-maseminer .ml-only { display: none !important; }
+.mm-only { display: none; }                                   /* MASEMiner's own wording of a shared element */
+.brand-maseminer .mm-only { display: inline; }
 @media (max-width: 760px) {
   .extract-layout { grid-template-columns: 1fr; }
   .wf-sidebar { position: static; flex-direction: row; flex-wrap: wrap; }
@@ -604,6 +606,12 @@ a.acct:hover { color: var(--accent); }
 .task-card .ticon svg { width: 30px; height: 30px; }
 .task-card .tt { font-weight: 600; font-size: 16px; margin-bottom: 6px; }
 .task-card .td { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+/* a few templates named on the "Choose a template" card */
+.task-examples { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; line-height: 1.45; }
+.task-examples > span { display: block; }
+.task-examples .te-lead { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+.task-examples .te-item { color: var(--text); }
+.task-examples .te-more { color: var(--text-muted); margin-top: 2px; }
 
 /* MASEMiner guided builder */
 .masem-starters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
@@ -811,14 +819,6 @@ header.topbar select { padding: 5px 8px; border: 1px solid var(--border); border
   overflow-x: auto; background: var(--bg); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 10px; }
 .md-preview .md-code code { background: none; border: none; padding: 0; }
-
-/* ── a task that isn't shipping yet ─────────────────────────────────────────── */
-.task-card.soon { cursor: not-allowed; opacity: .55; background: var(--bg); }
-.task-card.soon:hover { border-color: var(--border); box-shadow: none; transform: none; }
-.soon-badge { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 7px;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
-  font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
-  color: var(--text-muted); }
 
 /* ── preset editor: live validation + preview ───────────────────────────────── */
 .pe-check { margin: 4px 0 12px; font-size: 13px; }
