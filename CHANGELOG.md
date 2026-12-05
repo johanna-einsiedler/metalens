@@ -8,6 +8,13 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### "Turn a paper into data" starts with two choices
+
+- The first step shows two cards instead of four: **Choose a template** (a tested method, ready to run; the card
+  names a few of them) and **Build your own prompt** (answer a few questions, design the fields, or paste a
+  prompt). "Summarise a paper" is now one of the templates; the "Label a paper — coming soon" card is gone.
+  MASEMiner's page is unchanged.
+
 ### Three presets from the GenAI workflow's extraction steps
 
 - Three steps of *GenAI at work — Experiments* can be run on their own, each as a preset: **study design**
@@ -15,7 +22,7 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   estimates** (`genai-work-units`: tasks, arms, outcomes and one row per estimand) and **estimates**
   (`genai-work-estimates`: one reference row and one contrast row per estimate, the numbers as printed). They are
   listed under the workflows on the Workflows page ("Part of the workflow GenAI at work — Experiments") and can be
-  picked on "Turn a paper into data" under "Use a pre-built method".
+  picked on "Turn a paper into data" among the templates.
 - A part runs the earlier steps it needs, with the workflow's own prompts unchanged and each step read once: two
   model calls per paper for the units, three for the design and for the estimates. The record is assembled by the
   workflow's code (canonical ids, every quote checked against the page text) and cut to the part's fields, which

@@ -44,26 +44,19 @@
           <section class="acc-step open" data-step="1">
             <div class="acc-head"><span class="acc-num">1</span><span class="acc-title">Choose a task</span><span class="acc-sum"></span><span class="acc-chev">▾</span></div>
             <div class="acc-body">
+              <!-- two ways in: a template (a tested method, ready to run) or a prompt of one's own. MASEMiner shows the
+                   first card only, under its own name (base.css: .brand-maseminer .task-card, .mm-only) -->
               <div class="task-grid">
-                <div class="task-card" data-task="extract">
-                  <div class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></div>
-                  <div class="tt">Extract data</div>
-                  <div class="td">Pull structured information, statistics, or specific values from academic papers into a defined format.</div>
-                </div>
-                <div class="task-card soon" data-task="label" aria-disabled="true">
-                  <div class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22l-9-9V4a1 1 0 0 1 1-1h8z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg></div>
-                  <div class="tt">Label a paper <span class="soon-badge">Coming soon</span></div>
-                  <div class="td">Classify or categorize papers or their sections based on their content.</div>
-                </div>
-                <div class="task-card" data-task="summarise">
-                  <div class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 9h10M5 13h14M5 17h8"/></svg></div>
-                  <div class="tt">Summarise a paper</div>
-                  <div class="td">Produce a structured per-section summary (background, methods, findings, limitations) with page-anchored quotes.</div>
-                </div>
                 <div class="task-card" data-task="workflow">
                   <div class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div>
-                  <div class="tt">Use a pre-built method</div>
-                  <div class="td">Tailored prompts for specific research methods (MASEMiner) — skip the prompt-design step.</div>
+                  <div class="tt"><span class="ml-only">Choose a template</span><span class="mm-only">Use a pre-built method</span></div>
+                  <div class="td"><span class="ml-only">A tested extraction method, ready to run: there is no prompt to write.</span><span class="mm-only">Tailored prompts for specific research methods (MASEMiner) — skip the prompt-design step.</span></div>
+                  <div class="task-examples ml-only" id="template-examples" hidden></div>
+                </div>
+                <div class="task-card" data-task="extract">
+                  <div class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></div>
+                  <div class="tt">Build your own prompt</div>
+                  <div class="td">Say what you want from the papers: answer a few questions, design the fields yourself, or paste a prompt you already have.</div>
                 </div>
               </div>
               <div id="taskdetail" class="task-detail"></div>

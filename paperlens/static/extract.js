@@ -10,7 +10,7 @@ import { saveToWorkspace } from "/static/save.js";
 import { getKey, setKey } from "/static/keys.js";
 
 const $ = (s) => document.querySelector(s);
-let task = null;          // extract | label | summarise | workflow
+let task = null;          // extract (a prompt of one's own) | workflow (a template) | summarise (the summary template)
 let presetId = null;
 let presets = [];
 let SETUP = null;    // the saved setup (sub-preset) the builder was opened with, if any
@@ -48,6 +48,7 @@ async function init() {
   setupDropzone();
   if (addingTo) openStep(4);
   try { presets = (await api.presets()).presets || []; } catch { /* */ }
+  renderTemplateExamples();
   await loadModels();
   // A brand with a default preset (MASEMiner) IS that workflow: skip the task/method pickers
   // and open its builder; the method cards stay reachable from "back to step 1".
@@ -61,17 +62,16 @@ async function init() {
       if (p) {
         const card = document.querySelector('.task-card[data-task="workflow"]');
         if (card) selectTask("workflow", card);
-        presetId = p.preset_id; SETUP = null; await advance(`Workflow: ${p.title}`);
+        presetId = p.preset_id; SETUP = null;
+        if (isSummary(p)) task = "summarise";
+        await advance(`${pickWord()}: ${p.title}`);
       }
     } finally { document.documentElement.classList.remove("wf-autostart"); }   // see extract.html <head>
   }
   document.documentElement.classList.remove("wf-autostart");
   mountLegalAck();
   document.querySelectorAll(".task-card[data-task]").forEach((c) =>
-    (c.onclick = () => {
-      if (c.classList.contains("soon")) return;   // not shipping yet — the card says so
-      selectTask(c.dataset.task, c);
-    }));
+    (c.onclick = () => selectTask(c.dataset.task, c)));
   // any step / sidebar item can be unfolded by clicking
   steps.forEach((s) => (s.querySelector(".acc-head").onclick = () => openStep(+s.dataset.step)));
   document.querySelectorAll(".wf-step-nav").forEach((w) => (w.onclick = () => {
@@ -400,6 +400,30 @@ async function testConnection() {
   finally { $("#testconn").disabled = false; }
 }
 
+// ── step 1: a template, or a prompt of one's own ────────────────────────────────────────────
+// The templates on offer: every ready-made method — a preset with a prompt, one a workflow's
+// steps make (`runs`), and the summary — without the saved setups (they sit under their base).
+const isSummary = (p) => !!p && p.preset_id === "summarize";
+function templates() { return presets.filter((p) => (p.mode === "extraction" || p.runs || isSummary(p)) && !p.setup); }
+const isMaseminer = () => !!(BRAND && BRAND.id === "maseminer");
+const pickWord = () => (isMaseminer() ? "Workflow" : "Template");   // step 1's summary line; MASEMiner keeps its word
+// A few of them named on the "Choose a template" card: one per family (the part of a title before
+// " — "), so three presets of one workflow do not fill the list, then how many more there are.
+function renderTemplateExamples() {
+  const el = $("#template-examples"); if (!el) return;
+  const all = templates(), seen = new Set(), shown = [];
+  for (const p of all) {
+    const family = String(p.title || p.preset_id).split(" — ")[0];
+    if (seen.has(family) || shown.length >= 4) continue;
+    seen.add(family); shown.push(p);
+  }
+  el.hidden = !shown.length;
+  const more = all.length - shown.length;
+  el.innerHTML = shown.length ? `<span class="te-lead">For example</span>`
+    + shown.map((p) => `<span class="te-item">${esc(p.title || p.preset_id)}</span>`).join("")
+    + (more > 0 ? `<span class="te-more">and ${more} more</span>` : "") : "";
+}
+
 // ── step 1: task ────────────────────────────────────────────────────────────
 function selectTask(t, card) {
   dropPartProject();
@@ -407,14 +431,16 @@ function selectTask(t, card) {
   document.querySelectorAll(".task-card[data-task]").forEach((x) => x.classList.remove("sel"));
   card.classList.add("sel");
   if (t === "workflow") {
-    const items = presets.filter((p) => (p.mode === "extraction" || p.runs) && !p.setup);   // p.runs: several steps of a workflow make its records
+    const items = templates();
     const setups = presets.filter((p) => p.setup);
     // a saved setup sits under the card of its base; the hidden MASEMiner variant's setups
     // join the visible MASEMiner card (the builder switches variant on its own)
     const setupsOf = (base) => setups.filter((s) => s.base_preset_id === base.preset_id
       || (isMasemPreset(s.base_preset_id) && isMasemPreset(base.preset_id)));
     $("#taskdetail").innerHTML =
-      `<div class="muted" style="font-size:13px;margin:6px 0 8px">Pick a pre-built method — a complete, tested prompt that skips the prompt-design step:</div>`
+      `<div class="muted" style="font-size:13px;margin:6px 0 8px">${isMaseminer()
+        ? "Pick a pre-built method — a complete, tested prompt that skips the prompt-design step:"
+        : "Pick a template. Each is a complete, tested method: you go straight to the papers."}</div>`
       + `<div class="method-grid">` + (items.map((p) =>
           `<button type="button" class="method-card" data-pid="${esc(p.preset_id)}">`
           + `<span class="mc-title">${esc(p.title)}`
@@ -426,7 +452,7 @@ function selectTask(t, card) {
             `<button type="button" class="method-card sub" data-pid="${esc(s.base_preset_id)}" data-setup="${esc(s.preset_id)}" data-title="${esc(p.title)}">`
             + `<span class="mc-title">${esc(p.title)} · ${esc(s.title)} <span class="mc-badge">Setup</span></span>`
             + `<span class="mc-sub">${esc(setupSummary(s))}</span></button>`).join("")).join("")
-          || '<span class="muted">No pre-built methods available.</span>')
+          || `<span class="muted">${isMaseminer() ? "No pre-built methods available." : "No template is available."}</span>`)
       + `</div>`;
     $("#taskdetail").querySelectorAll(".method-card").forEach((b) => (b.onclick = () => {
       dropPartProject();
@@ -434,12 +460,13 @@ function selectTask(t, card) {
       SETUP = b.dataset.setup ? setups.find((s) => s.preset_id === b.dataset.setup) || null : null;
       document.querySelectorAll(".method-card").forEach((x) => x.classList.toggle("sel", x === b));
       const p = presets.find((x) => x.preset_id === presetId);
+      task = isSummary(p) ? "summarise" : "workflow";             // the summary is a template with a task of its own
       const title = b.dataset.title || (p ? p.title : presetId);   // a setup's base may be a hidden variant
-      advance(`Workflow: ${title}${SETUP ? " · " + SETUP.title : ""}`);
+      advance(`${pickWord()}: ${title}${SETUP ? " · " + SETUP.title : ""}`);
     }));
   } else {
     $("#taskdetail").innerHTML = "";
-    advance({ extract: "Extract data", label: "Label a paper", summarise: "Summarise a paper" }[t]);
+    advance("Your own prompt");
   }
 }
 // one line that says what a saved setup pins (the picker's sub-card)
