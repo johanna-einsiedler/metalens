@@ -8,6 +8,17 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### Storing a paper takes a handful of database round trips
+
+- A paper's records, quotations and confidence rows are written in batches instead of one statement per row.
+  A paper with several hundred quotations took as many round trips to the database (about 85 ms each on the
+  hosted service); it now takes about ten. This applies to every extraction, import and workflow document.
+- A dataset that exists only in the datasets repository on GitHub is imported the same way: a dataset of 168
+  papers (395 records, 78 000 quotations) goes from about 94 000 round trips to about 2 000.
+- Only one sync with the datasets repository runs at a time. A second one (the hourly job, the "check now"
+  button) leaves at once; before, it could take a dataset that was still being imported for a changed one and
+  import it a second time.
+
 ### A dataset's page for visitors
 
 - A moderator can remove duplicate papers from a dataset imported from the datasets repository. Such a
@@ -24,17 +35,6 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - A dataset imported from the datasets repository takes text edits made on GitHub. When only its
   `metadata.json` changed (title, description, readme, keywords, citation, badge), the hourly sync updates
   those and leaves the papers as they are. Before, nothing happened until the records file changed too.
-
-### Storing a paper takes a handful of database round trips
-
-- A paper's records, quotations and confidence rows are written in batches instead of one statement per row.
-  A paper with several hundred quotations took as many round trips to the database (about 85 ms each on the
-  hosted service); it now takes about ten. This applies to every extraction, import and workflow document.
-- A dataset that exists only in the datasets repository on GitHub is imported the same way: a dataset of 168
-  papers (395 records, 78 000 quotations) goes from about 94 000 round trips to about 2 000.
-- Only one sync with the datasets repository runs at a time. A second one (the hourly job, the "check now"
-  button) leaves at once; before, it could take a dataset that was still being imported for a changed one and
-  import it a second time.
 
 ### Three presets from the GenAI workflow's extraction steps
 
