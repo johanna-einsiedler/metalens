@@ -1580,7 +1580,9 @@ function wireActions() {
 
   const sy = $("#ds-sync"); if (sy) sy.onclick = async () => {
     sy.disabled = true;
-    try { const r = await api.githubSync(); OV = await api.datasetOverview(id); render(); if (OV.publish_status !== "published") alert(`Not merged yet (repository checked: ${r.seen} dataset${r.seen === 1 ? "" : "s"} on the main branch).`); }
+    try { const r = await api.githubSync(); OV = await api.datasetOverview(id); render();
+      if (r.skipped) alert("A sync with the repository is already running. Look again in a few minutes.");
+      else if (OV.publish_status !== "published") alert(`Not merged yet (repository checked: ${r.seen} dataset${r.seen === 1 ? "" : "s"} on the main branch).`); }
     catch (ex) { alert(ex.message); sy.disabled = false; }
   };
   $("#ds-del").onclick = async () => {

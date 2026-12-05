@@ -336,43 +336,42 @@ def persist(conn: psycopg.Connection, res: IngestResult, *,
              role or "final", group_id, pass_index, Json(chain) if chain is not None else None),
         )
 
-        # records, keeping entry_index -> record_id
+        # records, keeping entry_index -> record_id. The rows of a document go to the server in
+        # batches (executemany: one round trip for a batch, not one per row): a paper with a
+        # thousand quotes costs a handful of round trips, which is what counts when the database
+        # is not next to the app.
         rec_ids: dict[int, str] = {}
+        rec_rows = []
         for r in res.records:
             rid = _new_id()
             rec_ids[r.entry_index] = rid
             rc = (record_chain or {}).get(r.entry_index)
-            conn.execute(
-                """INSERT INTO record
-                     (id, document_id, paper_id, schema_id, entry_index, field_values,
-                      extraction, session_id, owner_user_id, chain)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::uuid, %s)""",
-                (rid, doc_id, paper_id, schema_id, r.entry_index, Json(r.field_values),
-                 Json(extraction) if extraction is not None else None, session_id, owner_user_id,
-                 Json(rc) if rc is not None else None),
-            )
-
-        for s in res.evidence:
-            rid = rec_ids.get(s.entry_index) if s.entry_index is not None else None
-            conn.execute(
-                """INSERT INTO evidence_span
-                     (id, document_id, record_id, ord, placement, entry_index,
-                      field_path, snippet, page, source, child_rid, row_rid)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                (_new_id(), doc_id, rid, s.ord, s.placement, s.entry_index,
-                 s.field_path, s.snippet, s.page, s.source, s.child_rid, s.row_rid),
-            )
-
-        for c in res.confidence:
-            rid = rec_ids.get(c.entry_index) if c.entry_index is not None else None
-            conn.execute(
-                """INSERT INTO field_confidence
-                     (id, document_id, record_id, placement, entry_index, field_path, ord,
-                      block, level, notes)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                (_new_id(), doc_id, rid, c.placement, c.entry_index, c.field_path, c.ord,
-                 c.block, c.level, c.notes),
-            )
+            rec_rows.append((rid, doc_id, paper_id, schema_id, r.entry_index, Json(r.field_values),
+                             Json(extraction) if extraction is not None else None, session_id, owner_user_id,
+                             Json(rc) if rc is not None else None))
+        ev_rows = [(_new_id(), doc_id, rec_ids.get(s.entry_index) if s.entry_index is not None else None, s.ord, s.placement,
+                    s.entry_index, s.field_path, s.snippet, s.page, s.source, s.child_rid, s.row_rid) for s in res.evidence]
+        conf_rows = [(_new_id(), doc_id, rec_ids.get(c.entry_index) if c.entry_index is not None else None, c.placement,
+                      c.entry_index, c.field_path, c.ord, c.block, c.level, c.notes) for c in res.confidence]
+        with conn.cursor() as cur:
+            if rec_rows:
+                cur.executemany(
+                    """INSERT INTO record
+                         (id, document_id, paper_id, schema_id, entry_index, field_values,
+                          extraction, session_id, owner_user_id, chain)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::uuid, %s)""", rec_rows)
+            if ev_rows:
+                cur.executemany(
+                    """INSERT INTO evidence_span
+                         (id, document_id, record_id, ord, placement, entry_index,
+                          field_path, snippet, page, source, child_rid, row_rid)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", ev_rows)
+            if conf_rows:
+                cur.executemany(
+                    """INSERT INTO field_confidence
+                         (id, document_id, record_id, placement, entry_index, field_path, ord,
+                          block, level, notes)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", conf_rows)
 
     return doc_id
 
