@@ -87,6 +87,13 @@ def test_a_visitor_reads_a_public_datasets_paper_without_its_pages() -> None:
         assert c.get(f"/api/documents/{doc}/{path}", headers=visitor).status_code in (403, 404, 422)
     r = c.post(f"/api/documents/{doc}/set-field", json={"record_id": v["records"][0]["id"], "path": "metric", "value": "x"}, headers=visitor)
     assert r.status_code in (403, 404, 422)                                                  # and nothing is theirs to change
+    rid = v["records"][0]["id"]
+    r = c.post(f"/api/records/{rid}/verify", json={"status": "corrected", "patch": [{"field_path": "yi", "value": 9.9}]}, headers=visitor)
+    assert r.status_code == 403                                                              # a value is the owner's to change
+    assert c.delete(f"/api/records/{rid}", headers=visitor).status_code in (403, 404)
+    assert c.delete(f"/api/documents/{doc}", headers=visitor).status_code in (403, 404)
+    again = c.get(f"/api/documents/{doc}/view", headers=owner).json()
+    assert [(r["id"], r["field_values"]) for r in again["records"]] == [(r["id"], r["field_values"]) for r in mine["records"]]
     records.clear_dataset_documents(conn, ds); records.delete_dataset(conn, ds); conn.close()
 
 

@@ -21,7 +21,8 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   confirmed before the upload, as on the other upload pages. A PDF added before is offered again; a PDF in which
   fewer than half of the passages are found is named as probably the wrong paper or version.
 - Editing, verifying, flagging, marking and deleting stay with the owner and the coders of a dataset: a reader's
-  screen shows no such control in any of the review layouts, and the server refuses the calls.
+  screen shows no such control in any of the review layouts. The server refuses a reader's change of a value, an
+  added or removed entry, a mark and a deletion, as before.
 - No model is called: the copy holds what the dataset publishes, and the PDF is only searched for the passages.
 
 ### Storing a paper takes a handful of database round trips
