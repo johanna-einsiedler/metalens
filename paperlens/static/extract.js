@@ -183,6 +183,7 @@ async function setupExtractionConfig() {
       applyKeyMode();
     }));
   }
+  renderPartSteps(pickedPart());   // a preset opened by its link was picked before the account was known: its login note
   applyKeyMode();
 }
 
