@@ -172,7 +172,10 @@ def test_metalens_shows_the_presets_under_the_workflows_and_maseminer_keeps_its_
     assert [n["href"] for n in c.get("/api/brand", headers={"host": "maseminer.metalens.tech"}).json()["nav_shared"]] == ["/presets"]
     js = open(os.path.join(_ROOT, "paperlens", "static", "workflow.js"), encoding="utf-8").read()
     assert "workflowStepDoc" in js and "wc-steps" not in js                                   # the page explains a step on a click; the long list is gone
-    assert "wc-check-list" in js and "What it checks" in js                                   # a check's fold and a check step's panel list what it looks at
+    doc = open(os.path.join(_ROOT, "paperlens", "static", "step_doc.js"), encoding="utf-8").read()   # a step explained: shared with a preset's page
+    assert "wc-check-list" in js and "stepDocBody" in js and "What it checks" in doc          # a check's fold and a check step's panel list what it looks at
+    card = open(os.path.join(_ROOT, "paperlens", "static", "preset_card.js"), encoding="utf-8").read()
+    assert "stepDocBody" in card and "workflowStepDoc" in card                                 # a preset a workflow makes lists its steps, each explained the same way
 
 
 def test_the_genai_workflow_names_its_three_authors_and_keeps_its_contract() -> None:
