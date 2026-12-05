@@ -48,6 +48,12 @@ def _repo(files: dict) -> httpx.Client:
             if key not in files:
                 return httpx.Response(404, json={})
             obj, sha = files[key]
+            if sha.startswith("big"):                                # over 1 MB: GitHub gives the sha and no content
+                return httpx.Response(200, json={"sha": sha, "content": "", "encoding": "none"})
+            return httpx.Response(200, json={"sha": sha, "content": _b64(obj), "encoding": "base64"})
+        if request.method == "GET" and "/git/blobs/" in p:           # where a file over 1 MB is read from
+            sha = p.rsplit("/", 1)[1]
+            obj = next(o for o, s_ in files.values() if s_ == sha)
             return httpx.Response(200, json={"sha": sha, "content": _b64(obj), "encoding": "base64"})
         return httpx.Response(500, json={"path": p})
     return httpx.Client(transport=httpx.MockTransport(handler))
@@ -124,3 +130,91 @@ def test_pending_dataset_is_not_listed_until_merged() -> None:
     assert ds["id"] in listed
     assert c.post("/api/github/sync").status_code == 401             # sign in to trigger a sync
     records.delete_dataset(conn, ds["id"]); conn.commit(); conn.close()
+
+
+
+def test_a_large_results_file_is_read_through_the_blob_api() -> None:
+    """A results.json over 1 MB comes back from the contents API without its content; the sync
+    reads it by its sha and imports the dataset all the same."""
+    if not _db_ok():
+        import pytest; pytest.skip("no Postgres")
+    conn = records.connect(); records.init_db(conn)
+    slug = f"github-big-{uuid.uuid4().hex[:6]}"
+    meta, res = _material(slug, "A big set", n_papers=3)
+    files = {f"datasets/{slug}/metadata.json": (meta, "m-big"), f"datasets/{slug}/results.json": (res, "big-r1")}
+    out = github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")
+    assert out["imported"] == 1
+    imp = records.dataset_by_slug(conn, slug)
+    assert imp["published_file_sha"] == "big-r1"
+    assert conn.execute("SELECT count(DISTINCT document_id) FROM record WHERE dataset_id = %s::uuid", (imp["id"],)).fetchone()[0] == 3
+    records.clear_dataset_documents(conn, imp["id"]); records.delete_dataset(conn, imp["id"])
+    conn.close()
+
+
+def test_only_one_sync_runs_at_a_time() -> None:
+    """While one sync imports, a second one (the hourly job, the button) leaves at once without
+    reading the repository: it would take the half-imported dataset for changed and import it again."""
+    if not _db_ok():
+        import pytest; pytest.skip("no Postgres")
+    conn = records.connect(); records.init_db(conn)
+    other = records.connect()
+    other.execute("SELECT pg_advisory_lock(%s)", (github_sync._SYNC_LOCK,))        # noqa: SLF001 - a sync running elsewhere
+
+    def never(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("the repository was read while another sync held the lock")
+
+    out = github_sync.sync(conn, client=httpx.Client(transport=httpx.MockTransport(never)), gh_repo="o/metalens-datasets")
+    assert out["skipped"] and out["seen"] == 0
+    other.execute("SELECT pg_advisory_unlock(%s)", (github_sync._SYNC_LOCK,))      # noqa: SLF001
+    slug = f"github-after-{uuid.uuid4().hex[:6]}"
+    meta, res = _material(slug, "After the lock")
+    files = {f"datasets/{slug}/metadata.json": (meta, "m-a"), f"datasets/{slug}/results.json": (res, "r-a")}
+    out = github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")
+    assert out["imported"] == 1 and "skipped" not in out
+    # the lock is given back at the end: the next sync runs
+    assert github_sync.sync(conn, client=_repo(files), gh_repo="o/metalens-datasets")["unchanged"] >= 1
+    imp = records.dataset_by_slug(conn, slug)
+    records.clear_dataset_documents(conn, imp["id"]); records.delete_dataset(conn, imp["id"])
+    other.close(); conn.close()
+
+
+def test_storing_a_paper_takes_a_handful_of_statements_whatever_its_evidence() -> None:
+    """A document's records, quotes and confidence rows go to the database in batches: the number
+    of statements does not grow with the number of quotes (one round trip each on a far database)."""
+    if not _db_ok():
+        import pytest; pytest.skip("no Postgres")
+    import psycopg
+    from paperlens.ingest import ingest
+    conn = records.connect(); records.init_db(conn)
+    res = ingest(json.loads(fixtures.MASEM_V2_JSON))
+    assert len(res.evidence) >= 3
+    more = [type(res.evidence[0])(**{**res.evidence[0].__dict__, "ord": 1000 + i}) for i in range(400)]   # a paper with hundreds of quotes
+    res.evidence.extend(more)
+    seen = {"execute": [], "many": []}
+    orig_e, orig_m = psycopg.Cursor.execute, psycopg.Cursor.executemany
+
+    def execute(self, query, *a, **k):
+        seen["execute"].append(" ".join(str(query).split())[:40])
+        return orig_e(self, query, *a, **k)
+
+    def executemany(self, query, params, *a, **k):
+        params = list(params)
+        seen["many"].append((" ".join(str(query).split())[:40], len(params)))
+        return orig_m(self, query, params, *a, **k)
+
+    psycopg.Cursor.execute, psycopg.Cursor.executemany = execute, executemany
+    try:
+        doc = records.persist(conn, res, schema_id=None, source_job_id="batch-test", filename="batch.pdf")
+    finally:
+        psycopg.Cursor.execute, psycopg.Cursor.executemany = orig_e, orig_m
+    assert not [q for q in seen["execute"] if q.startswith(("INSERT INTO evidence_span", "INSERT INTO field_confidence", "INSERT INTO record"))]
+    assert len(seen["execute"]) <= 12                                 # the paper, the document, the transaction: not a row each
+    many = dict(seen["many"])
+    assert many[next(q for q in many if q.startswith("INSERT INTO evidence_span"))] == len(res.evidence)
+    assert conn.execute("SELECT count(*) FROM evidence_span WHERE document_id = %s", (doc,)).fetchone()[0] == len(res.evidence)
+    assert conn.execute("SELECT count(*) FROM record WHERE document_id = %s", (doc,)).fetchone()[0] == len(res.records)
+    assert conn.execute("SELECT count(*) FROM field_confidence WHERE document_id = %s", (doc,)).fetchone()[0] == len(res.confidence)
+    back = records.load(conn, doc)                                    # what was stored reads back in order
+    assert [(s.ord, s.field_path, s.snippet) for s in back.evidence] == [(s.ord, s.field_path, s.snippet) for s in sorted(res.evidence, key=lambda s: s.ord)]
+    records.delete_document(conn, doc)
+    conn.close()
