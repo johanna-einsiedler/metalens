@@ -1639,14 +1639,22 @@ function mountOwnPdf(docId) {
       <p><b>Have this paper’s PDF?</b> Add it and the pages open here, with every quoted passage highlighted where it stands.</p>
       ${paper.title ? `<p class="ownpdf-paper">${esc(paper.title)}${doi ? ` · <a href="https://doi.org/${esc(doi)}" target="_blank" rel="noopener">doi.org/${esc(doi)} ↗</a>` : ""}</p>` : ""}
       ${DATA.public_view.own_copy ? `<p class="ownpdf-again">You added this paper’s PDF before: <a class="btn btn-primary" id="ownpdf-open" href="/workspace?doc=${encodeURIComponent(DATA.public_view.own_copy)}">Open your view</a></p>` : ""}
+      <label class="ownpdf-legal"><input type="checkbox" id="ownpdf-legal"/><span>I confirm that I have lawful access to this PDF and may store it here. No manuscripts under peer review or confidential documents. <a href="/faq#legal" target="_blank">Why?</a></span></label>
       <label class="btn ${DATA.public_view.own_copy ? "btn-ghost" : "btn-primary"} ownpdf-pick"><input type="file" id="ownpdf-file" accept="application/pdf,.pdf" hidden/>${DATA.public_view.own_copy ? "Choose another PDF" : "Choose the PDF"}</label>
       <span class="muted ownpdf-or">or drop it here</span>
       <p class="muted" id="ownpdf-msg"></p>
       <p class="muted ownpdf-fine">The PDF is used for your own view only: it is not added to the dataset and nobody else sees it${ACCOUNT ? "" : `. Logged out, it is deleted after you leave (see the <a href="/faq">FAQ</a>)`}. You can look, not edit.</p>
     </div>`;
-  const box = $("#ownpdf"), msg = $("#ownpdf-msg"), input = $("#ownpdf-file");
+  const box = $("#ownpdf"), msg = $("#ownpdf-msg"), input = $("#ownpdf-file"), legal = $("#ownpdf-legal");
+  // lawful access is confirmed before any upload, as on the extract and import pages (one answer per browser session)
+  try { legal.checked = sessionStorage.getItem("metalens_legal_ok") === "1"; } catch { /* no storage */ }
+  legal.onchange = () => {
+    try { if (legal.checked) sessionStorage.setItem("metalens_legal_ok", "1"); else sessionStorage.removeItem("metalens_legal_ok"); } catch { /* */ }
+    if (legal.checked && /lawful access/.test(msg.textContent)) msg.textContent = "";
+  };
   const send = async (file) => {
     if (!file) return;
+    if (!legal.checked) { msg.textContent = "Please confirm lawful access to the PDF first."; input.value = ""; return; }
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { msg.textContent = "That file is not a PDF."; return; }
     box.classList.add("busy"); input.disabled = true;
     msg.textContent = "Reading the PDF and finding the quoted passages in it… a long paper takes up to a minute.";

@@ -718,6 +718,8 @@ body.reader #panel select:disabled, body.reader #panel input:disabled, body.read
 .ownpdf h3 { margin: 0 0 8px; font-size: 17px; }
 .ownpdf p { margin: 0 0 10px; }
 .ownpdf .ownpdf-paper { font-size: 13px; padding: 8px 10px; background: #f5f7fa; border-radius: 8px; }
+.ownpdf .ownpdf-legal { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; cursor: pointer; }
+.ownpdf .ownpdf-legal input { margin-top: 2px; flex: none; }
 .ownpdf .ownpdf-pick { cursor: pointer; }
 .ownpdf .ownpdf-or { font-size: 13px; margin-left: 8px; }
 .ownpdf #ownpdf-msg { margin: 10px 0 0; min-height: 1.2em; }

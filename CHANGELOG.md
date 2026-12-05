@@ -8,6 +8,21 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### A public dataset's papers in the review screen, with the reader's own PDF
+
+- "Review" on a public dataset's page now opens for everyone, not only for the owner and the coders. A visitor
+  sees the paper in the review screen as the reviewers do, read-only: its records and the quotation each value was
+  read from (cut to 200 characters, as everywhere in public), and the dataset's other papers in the side bar. No
+  page of the PDF is shown: the PDFs stay with the dataset's owner and coders.
+- Where the pages would be, the visitor can add the paper's PDF themselves. The pages are rendered, every quoted
+  passage is found and highlighted on them, and the review screen opens on a view of their own. That view is
+  read-only, is not part of the dataset, and nobody else sees the PDF: with an account it stays among their
+  papers until they delete it, logged out it is deleted two hours after their last activity. Lawful access is
+  confirmed before the upload, as on the other upload pages. A PDF added before is offered again.
+- Editing, verifying, flagging, marking and deleting stay with the owner and the coders of a dataset: a reader's
+  screen shows no such control in any of the review layouts, and the server refuses the calls.
+- No model is called: the copy holds what the dataset publishes, and the PDF is only searched for the passages.
+
 ### Storing a paper takes a handful of database round trips
 
 - A paper's records, quotations and confidence rows are written in batches instead of one statement per row.
