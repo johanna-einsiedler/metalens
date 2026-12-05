@@ -27,6 +27,9 @@ from .github_publish import _API, _headers, repo, token
 from .ingest import ingest
 
 
+_SYNC_LOCK = 0x6D6C7379                                    # the session advisory lock a running sync holds ("mlsy")
+
+
 def _hdrs() -> dict:
     h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
          "User-Agent": "metalens-sync"}
@@ -123,9 +126,14 @@ def _schema_for(conn, metadata: dict) -> tuple[str | None, str | None]:
 def sync(conn, *, client: httpx.Client | None = None, gh_repo: str | None = None) -> dict:
     """Reconcile the catalogue with the datasets repository. Returns counts."""
     gh_repo = gh_repo or repo()
+    out = {"seen": 0, "published": 0, "imported": 0, "reimported": 0, "unchanged": 0}
+    # One sync at a time: a dataset being imported has no file sha yet, so a second sync starting
+    # meanwhile (the hourly job and the "sync now" button, or a slow import past the next hour)
+    # would take it for changed, clear it and import it again beside the first.
+    if not conn.execute("SELECT pg_try_advisory_lock(%s)", (_SYNC_LOCK,)).fetchone()[0]:
+        return {**out, "skipped": "another sync is running"}
     close = client is None
     client = client or httpx.Client()
-    out = {"seen": 0, "published": 0, "imported": 0, "reimported": 0, "unchanged": 0}
     try:
         for entry in list_published(client, gh_repo):
             out["seen"] += 1
@@ -159,4 +167,8 @@ def sync(conn, *, client: httpx.Client | None = None, gh_repo: str | None = None
     finally:
         if close:
             client.close()
+        try:
+            conn.execute("SELECT pg_advisory_unlock(%s)", (_SYNC_LOCK,))
+        except Exception:                                   # noqa: BLE001 - a broken connection drops the lock with its session
+            pass
     return out
