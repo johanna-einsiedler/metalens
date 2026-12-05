@@ -8,6 +8,20 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### A dataset's page for visitors
+
+- A moderator can remove duplicate papers from a dataset imported from the datasets repository. Such a
+  dataset has no owner, so the owner's "Remove duplicate papers" button reached nobody; the button now also
+  sits in the Moderator card. (Two imports of one folder running side by side, one on a machine a deploy was
+  about to replace, left one paper stored twice.)
+- The Dashboards card shows only when there is a dashboard to open, and then only the list that has one. The
+  owner still always sees it, and so does a moderator on a dataset without an owner: it is where the first
+  dashboard is built or registered.
+- A dataset's overview is at most 1280 px wide, with air on both sides. A project's page and the spreadsheet
+  keep the whole width.
+- The link above the title leads a logged-out visitor back to the Data Catalogue. "My Workspace" shows only
+  with an account (or on a local install, which has one owner).
+
 ### Storing a paper takes a handful of database round trips
 
 - A paper's records, quotations and confidence rows are written in batches instead of one statement per row.
