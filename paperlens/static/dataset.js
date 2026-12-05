@@ -22,16 +22,25 @@ let JUST_SAVED = new URLSearchParams(location.search).get("saved") === "1";   //
 const IMPORTED = new URLSearchParams(location.search).get("imported");          // arrived from the import page: offer the next step
 let CODER = false;                                                              // the viewer codes this dataset (paperlens/coders.py)
 
+// "My Workspace" is the hub of an account (or of the one owner of a local install): anyone else
+// goes back to the catalogue.
+function backLink(me) {
+  const back = document.getElementById("ds-back"); if (!back) return;
+  if (!(me && (me.email || me.local_mode))) { back.href = "/catalog"; back.textContent = "← Data Catalogue"; }
+  back.hidden = false;
+}
+
 async function init() {
-  if (!id) { body.innerHTML = '<p class="muted">No dataset id.</p>'; return; }
+  if (!id) { backLink(null); body.innerHTML = '<p class="muted">No dataset id.</p>'; return; }
   let me;
   try { [OV, me] = await Promise.all([api.datasetOverview(id), api.me()]); }
-  catch (e) { body.innerHTML = `<p class="muted">Couldn’t load this dataset: ${esc(e.message)}</p>`; return; }
+  catch (e) { backLink(null); body.innerHTML = `<p class="muted">Couldn’t load this dataset: ${esc(e.message)}</p>`; return; }
   // an anonymous browser session can own a dataset too (Save without an account)
   OWNER = !!OV.viewer_is_owner || !!(me && me.email && OV.owner_user_id && OV.owner_user_id === me.id);
   ANON = !!OV.viewer_is_anonymous;
   ADMIN = !!(me && me.is_admin);
   CODER = !!OV.viewer_is_coder && !OWNER;
+  backLink(me);
   if (OV.kind === "workflow") {                                       // a project: the row the linked datasets hang from
     if (location.pathname === "/dataset") { location.replace(`/project?id=${encodeURIComponent(id)}${location.hash}`); return; }
     renderWorkflowDataset(); return;
@@ -44,7 +53,12 @@ async function init() {
 // model was actually called here is a fact about the records, so both have to agree.
 const imported = (r) => r.mode === "import" && !r.extracted_here;
 
+// A dataset's overview is a column of cards: it keeps air on both sides. A project's page (the
+// diagram and its step panel) and the spreadsheet take the whole width the window gives.
+function roomy(on) { const m = document.querySelector("main.wrap"); if (m) m.classList.toggle("wrap-roomy", on); }
+
 function render() {
+  roomy(true);
   const s = OV.stats, cred = OV.credibility, r = OV.recipe, vis = OV.visibility;
   const range = (s.first_extracted && s.last_extracted && s.first_extracted !== s.last_extracted)
     ? `${fmtDate(s.first_extracted)} – ${fmtDate(s.last_extracted)}` : fmtDate(s.last_extracted);
@@ -130,7 +144,7 @@ function render() {
     <div class="ds-card">
       <div class="ds-card-h">Papers <span class="muted">(${dupGroups().length ? `${s.n_papers} paper${s.n_papers === 1 ? "" : "s"} in ${OV.documents.length} extractions` : OV.documents.length})</span>
         <button class="btn btn-ghost btn-sm" id="ds-grid" style="margin-left:auto">▦ Spreadsheet</button></div>
-      ${dupGroups().length ? `<p class="dash-dupnote">The same paper is in this dataset more than once (${dupGroups().map((g) => esc(g[0].title || g[0].filename || "untitled")).slice(0, 3).join("; ")}): for instance imported from a file AND extracted from its PDF. Every copy's rows count in dashboards and releases.${OWNER ? " Use “Remove duplicate papers” above to keep the newest copy of each." : ""}</p>` : ""}
+      ${dupGroups().length ? `<p class="dash-dupnote">The same paper is in this dataset more than once (${dupGroups().map((g) => esc(g[0].title || g[0].filename || "untitled")).slice(0, 3).join("; ")}): for instance imported from a file AND extracted from its PDF. Every copy's rows count in dashboards and releases.${OWNER ? " Use “Remove duplicate papers” above to keep the newest copy of each." : ADMIN && OV.ownerless ? " As a moderator you can remove the older copies under “Moderator” below." : ""}</p>` : ""}
       <div class="ds-papers">${OV.documents.map(paperRow).join("") || '<p class="muted">No papers.</p>'}</div>
     </div>
 
@@ -144,18 +158,18 @@ function render() {
     <div class="ds-card" id="ds-audit"><div class="ds-card-h">Audit report</div><p class="muted" style="margin:0">Comparing the model output with the reviewed data…</p></div>
 
     <!-- 4 · dashboards over the dataset -->
-    <div class="ds-card" id="ds-dash"><div class="ds-card-h">Dashboards
+    <div class="ds-card" id="ds-dash"${addsDashboards() ? "" : " hidden"}><div class="ds-card-h">Dashboards
         <span style="margin-left:auto;display:inline-flex;gap:6px">
           <a class="btn btn-ghost btn-sm" href="/dashboard?dataset=${esc(id)}" title="built from the column types, no model involved">Default view</a>
           ${ANON ? `<a class="btn btn-primary btn-sm" href="/account?next=${encodeURIComponent(`/dashboard?dataset=${id}&edit=1`)}" title="dashboards are kept, updated and published from an account">Sign in to build a dashboard</a>`
             : `<a class="btn btn-primary btn-sm" href="/dashboard?dataset=${esc(id)}&edit=1">＋ Build a dashboard</a>`}</span></div>
-      <p class="muted" style="font-size:13px;margin:0 0 8px">Interactive figures, tables and key numbers over this dataset. Every point traces back to its paper, its verification status and the quoted evidence.</p>
-      <div id="ds-dashlist" class="muted" style="font-size:13px">…</div>
-      <div class="ds-card-h" style="margin-top:18px">Dashboards built elsewhere
+      <div id="ds-dash-saved"><p class="muted" style="font-size:13px;margin:0 0 8px">Interactive figures, tables and key numbers over this dataset. Every point traces back to its paper, its verification status and the quoted evidence.</p>
+      <div id="ds-dashlist" class="muted" style="font-size:13px">…</div></div>
+      <div id="ds-dash-ext"><div class="ds-card-h" style="margin-top:18px">Dashboards built elsewhere
         ${((OWNER && !ANON) || (ADMIN && OV.ownerless)) ? `<button type="button" class="btn btn-ghost btn-sm" id="ds-ext-add" style="margin-left:auto">＋ Register a dashboard</button>` : ""}</div>
       <p class="muted" style="font-size:13px;margin:0 0 8px">Pages in their authors’ own code over a release of this dataset, hosted on their own sites (e.g. GitHub Pages). Metalens lists them and checks which release each one shows; the release files they read are in the datasets repository.</p>
       <div id="ds-ext-new"></div>
-      <div id="ds-extlist" class="muted" style="font-size:13px">…</div></div>
+      <div id="ds-extlist" class="muted" style="font-size:13px">…</div></div></div>
 
     <!-- 5 · the other side of the same papers (only for presets with a registered check) -->
     <div class="ds-card" id="ds-crosscheck" hidden></div>
@@ -166,7 +180,7 @@ function render() {
     <!-- 6a · a dataset imported from the datasets repository has no owner: only a moderator can remove it -->
     ${ADMIN && OV.ownerless ? `<div class="ds-card" style="margin-top:10px"><div class="ds-card-h">Moderator</div>
       <p class="muted" style="font-size:13px;margin:0 0 8px">This dataset was imported from the datasets repository, so it has no owner and nobody can withdraw it the usual way. Deleting removes it and its records from Metalens. The copy in the repository on GitHub is untouched — if the folder is still on the default branch, the hourly sync will import it again.</p>
-      <button type="button" class="btn btn-ghost btn-sm" id="ds-modkill">Delete this dataset</button> <span class="muted" id="ds-modmsg" style="font-size:13px"></span></div>` : ""}
+      ${dupGroups().length ? `<button type="button" class="btn btn-ghost btn-sm" id="ds-moddedupe" title="the same paper appears more than once; keep the newest copy of each">Remove duplicate papers (${dupGroups().reduce((n, g) => n + g.length - 1, 0)})</button> ` : ""}<button type="button" class="btn btn-ghost btn-sm" id="ds-modkill">Delete this dataset</button> <span class="muted" id="ds-modmsg" style="font-size:13px"></span></div>` : ""}
 
     ${OWNER && !ANON ? codersCard() : ""}
 
@@ -188,6 +202,8 @@ function render() {
     try { await api.deleteDataset(id); location.href = "/catalog"; }
     catch (ex) { modkill.disabled = false; $("#ds-modmsg").textContent = ex.message; }
   };
+  const moddd = $("#ds-moddedupe");
+  if (moddd) moddd.onclick = () => removeDuplicates(moddd);
   const unpub = $("#ds-unpublish");
   if (unpub) unpub.onclick = async () => {
     if (!confirm("Take this dataset out of the public catalogue? Nothing is deleted and you can publish it again.")) return;
@@ -198,6 +214,7 @@ function render() {
   if (!(OWNER && ANON)) wirePublishing();
   if (AUDIT) renderAudit();
   loadReleases();
+  DASH_N = { saved: 0, ext: 0 };
   loadDashboards();
   loadExternal();
   loadWorkflowCard();
@@ -1010,6 +1027,7 @@ async function renderStepPanel(box, w, sid, line, live) {
 // It holds no records itself. Its papers are the members' papers, one row per PDF with each
 // side's document beside it; its runs and its release cover every linked dataset.
 function renderWorkflowDataset() {
+  roomy(false);
   const wf = OV.workflow || {}, st = OV.stats || {}, mine = OWNER && !ANON;
   const members = OV.members || [], linked = members.filter((m) => m.dataset);
   const pl = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
@@ -1188,11 +1206,24 @@ async function loadCoders() {
   };
 }
 
+// The Dashboards card is where the owner builds a dashboard and where the owner — or a moderator,
+// on a dataset without an owner — registers one built elsewhere, so they always see it. Anyone
+// else sees it only once there is a dashboard to open, and then only the list that has one.
+let DASH_N = { saved: 0, ext: 0 };
+const addsDashboards = () => OWNER || (ADMIN && !!(OV && OV.ownerless));
+function showDashCard() {
+  const card = $("#ds-dash"); if (!card) return;
+  const all = addsDashboards(), part = (sel, n) => { const el = $(sel); if (el) el.hidden = !all && !n; };
+  card.hidden = !all && !(DASH_N.saved || DASH_N.ext);
+  part("#ds-dash-saved", DASH_N.saved); part("#ds-dash-ext", DASH_N.ext);
+}
+
 // ── dashboards built elsewhere: URL, the release they show, last check ─────────────────────────
 async function loadExternal() {
   const host = $("#ds-extlist"); if (!host) return;
-  let r; try { r = await api.externalDashboards(id); } catch { host.textContent = ""; return; }
+  let r; try { r = await api.externalDashboards(id); } catch { host.textContent = ""; DASH_N.ext = 0; showDashCard(); return; }
   const list = r.dashboards || [], latest = r.latest_release;
+  DASH_N.ext = list.length; showDashCard();
   const state = (x) => x.release_shown == null ? `<span class="badge" title="${esc(x.check_note || "")}">release unknown</span>`
     : latest && x.release_shown < latest ? `<span class="badge tier-sample_verified" title="the page shows an older release than the latest">shows v${x.release_shown} · v${latest} available</span>`
     : `<span class="badge tier-human_verified">shows v${x.release_shown}${latest ? " · current" : ""}</span>`;
@@ -1249,7 +1280,8 @@ async function loadExternal() {
 async function loadDashboards() {
   const host = $("#ds-dashlist"); if (!host) return;
   let list = [];
-  try { list = (await api.dashboards(id)).dashboards || []; } catch { host.textContent = ""; return; }
+  try { list = (await api.dashboards(id)).dashboards || []; } catch { host.textContent = ""; DASH_N.saved = 0; showDashCard(); return; }
+  DASH_N.saved = list.length; showDashCard();
   host.innerHTML = list.length ? list.map((d) => `<div class="ds-dashrow"><a href="/dashboard?id=${encodeURIComponent(d.id)}"><b>${esc(d.title || "Untitled dashboard")}</b></a>`
     + ` <span class="muted">· ${d.n_blocks} block${d.n_blocks === 1 ? "" : "s"} · ${d.published ? `published over release v${d.release}` : "private draft"}${d.mine ? "" : " · by another user"} · updated ${esc(fmtDate(d.updated_at))}</span>`
     + (d.update_available ? ` <a class="badge tier-sample_verified" href="/dashboard?id=${encodeURIComponent(d.id)}" title="a newer release of this dataset exists; open the dashboard to update its public page">update to v${d.update_available} available</a>` : "")
@@ -1553,6 +1585,15 @@ function dupGroups() {
   return Object.values(groups).filter((g) => g.length > 1);
 }
 
+// The owner's button, and a moderator's on a dataset without an owner.
+async function removeDuplicates(btn) {
+  const n = dupGroups().reduce((k, g) => k + g.length - 1, 0);
+  if (!confirm(`Remove ${n} older duplicate cop${n === 1 ? "y" : "ies"}? The newest copy of each paper stays; the older documents and their records are deleted.`)) return;
+  btn.disabled = true;
+  try { const r = await api.dedupeDataset(id); OV = await api.datasetOverview(id); render(); if (!r.n_removed) alert("Nothing to remove."); }
+  catch (ex) { alert("cleanup failed: " + ex.message); btn.disabled = false; }
+}
+
 function wireActions() {
   const va = $("#ds-verify-all");
   if (va) va.onclick = async () => {
@@ -1568,13 +1609,7 @@ function wireActions() {
     catch (ex) { alert("failed: " + ex.message); va.disabled = false; }
   };
   const dd = $("#ds-dedupe");
-  if (dd) dd.onclick = async () => {
-    const n = dupGroups().reduce((k, g) => k + g.length - 1, 0);
-    if (!confirm(`Remove ${n} older duplicate cop${n === 1 ? "y" : "ies"}? The newest copy of each paper stays; the older documents and their records are deleted.`)) return;
-    dd.disabled = true;
-    try { const r = await api.dedupeDataset(id); OV = await api.datasetOverview(id); render(); if (!r.n_removed) alert("Nothing to remove."); }
-    catch (ex) { alert("cleanup failed: " + ex.message); dd.disabled = false; }
-  };
+  if (dd) dd.onclick = () => removeDuplicates(dd);
   const rn = $("#ds-rename"); if (rn) rn.onclick = doRename;
   $("#ds-export").onclick = doExport;
 
@@ -1635,6 +1670,7 @@ async function doExport() {
 // PDF (many documents) — a row/cell click deep-links into Data review for that record,
 // where the evidence + highlight live.
 async function showSpreadsheet() {
+  roomy(false);
   body.innerHTML = '<p class="muted">Loading spreadsheet…</p>';
   let rows = [], sub = [];
   try {
