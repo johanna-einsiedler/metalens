@@ -401,11 +401,12 @@ async function testConnection() {
 
 // ── step 1: task ────────────────────────────────────────────────────────────
 function selectTask(t, card) {
+  dropPartProject();
   task = t; presetId = null;
   document.querySelectorAll(".task-card[data-task]").forEach((x) => x.classList.remove("sel"));
   card.classList.add("sel");
   if (t === "workflow") {
-    const items = presets.filter((p) => p.mode === "extraction" && !p.setup);
+    const items = presets.filter((p) => (p.mode === "extraction" || p.runs) && !p.setup);   // p.runs: several steps of a workflow make its records
     const setups = presets.filter((p) => p.setup);
     // a saved setup sits under the card of its base; the hidden MASEMiner variant's setups
     // join the visible MASEMiner card (the builder switches variant on its own)
@@ -417,6 +418,7 @@ function selectTask(t, card) {
           `<button type="button" class="method-card" data-pid="${esc(p.preset_id)}">`
           + `<span class="mc-title">${esc(p.title)}`
           + (p.personal ? ` <span class="mc-badge">${p.owned ? "Personal" : "Shared"}</span>` : "")
+          + (p.runs ? ` <span class="mc-badge" title="several steps make its records, each reading the paper once">${calls(p.runs.calls)} per paper</span>` : "")
           + `</span>`
           + `<span class="mc-sub">${esc(p.tagline || "")}</span></button>`
           + setupsOf(p).map((s) =>
@@ -426,6 +428,7 @@ function selectTask(t, card) {
           || '<span class="muted">No pre-built methods available.</span>')
       + `</div>`;
     $("#taskdetail").querySelectorAll(".method-card").forEach((b) => (b.onclick = () => {
+      dropPartProject();
       presetId = b.dataset.pid;
       SETUP = b.dataset.setup ? setups.find((s) => s.preset_id === b.dataset.setup) || null : null;
       document.querySelectorAll(".method-card").forEach((x) => x.classList.toggle("sel", x === b));
@@ -449,12 +452,56 @@ function setupSummary(s) {
   return [es.length ? `effect sizes: ${es.join(", ")}` : "", vs.length ? `variables: ${vs.join(", ")}` : ""].filter(Boolean).join(" · ") || "saved setup";
 }
 
+// A preset whose records several steps of a workflow make (its picker row carries `runs`: the
+// steps in order and the model calls a paper takes). It has no single prompt: step 3 lists the
+// steps, and Run first makes the project its papers run in, then goes on as a workflow run.
+function pickedPart() {
+  if (task !== "workflow" || !presetId) return null;
+  const p = presets.find((x) => x.preset_id === presetId);
+  return p && p.runs ? p : null;
+}
+function needsLogin() { return !!(CFG && !CFG.logged_in && !CFG.local_mode); }
+function calls(n) { return `${n} model call${n === 1 ? "" : "s"}`; }
+function renderPartSteps(part) {
+  const el = $("#partsteps"); if (!el) return;
+  const note = $("#prompt-note");
+  $("#prompt").hidden = !!part; if (note) note.hidden = !!part;
+  el.hidden = !part;
+  if (!part) { el.innerHTML = ""; return; }
+  const r = part.runs;
+  el.innerHTML = `<p class="ps-lead"><b>${esc(part.title)}</b> has no single prompt to edit. It runs ${r.steps.length} steps on each paper, one after the other, `
+    + `${calls(r.calls)} per paper in all; each model step has its own prompt.</p>`
+    + `<ol class="ps-list">${r.steps.map((s) => `<li><span class="ps-name">${esc(s.label)}</span>`
+      + `<span class="ps-calls">${s.calls ? calls(s.calls) : "no model call"}</span>`
+      + (s.help ? `<span class="ps-help">${esc(s.help)}</span>` : "") + `</li>`).join("")}</ol>`
+    + `<p class="ps-foot">Run makes a project for these papers and opens it: the steps are followed there, and the records appear when a paper's last step is done. `
+    + `<a href="/preset?id=${encodeURIComponent(part.preset_id)}" target="_blank" rel="noopener">The preset's page</a> shows every prompt and field.</p>`
+    + (needsLogin() ? `<p class="ps-login"><b>This preset needs an account.</b> It runs as a workflow, which the free paper does not cover. `
+      + `<a href="/account">Log in or create a free account</a>, then run it on credits or with your own API key.</p>` : "");
+}
+// the project made for a part's papers belongs to that pick: another pick starts clean
+function dropPartProject() { if (ADD_DATASET && ADD_DATASET.part) ADD_DATASET = null; }
+async function ensurePartProject(part) {
+  if (ADD_DATASET && ADD_DATASET.part === part.preset_id) return ADD_DATASET;   // a second Run after a failure: the same project
+  const d = new Date(), two = (n) => String(n).padStart(2, "0");                // the reader's clock, as the project page shows a run's start
+  const when = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const pr = await api.presetProject(part.preset_id, { title: `${part.title} · ${when}` });
+  ADD_DATASET = { id: pr.id, title: pr.title, schema_id: pr.schema_id, prompt: "", model: "", workflow: true, existing_run: null, part: part.preset_id };
+  return ADD_DATASET;
+}
+
 // ── step 1 → 2 (describe the task) or straight to 3 when the prompt is pre-built ──
 // The old step 2 (pick a provider/model/key) is gone: extraction runs on the server's
 // default model, and bringing your own key is a disclosure inside step 3.
 async function advance(sum) {
   done(1); summary(1, sum);
-  if (task === "extract" || task === "label") {
+  const part = pickedPart();
+  renderPartSteps(part);
+  if (part) {                                   // no single prompt to review: the steps it runs
+    summary(2, "auto (pre-built steps)"); done(2);
+    PROMPT_RENDERED = ""; $("#prompt").value = "";
+    openStep(3);
+  } else if (task === "extract" || task === "label") {
     showMode("simple");
     openStep(2);
   } else if (isMasemPreset(presetId)) {
@@ -1126,6 +1173,8 @@ async function run() {
     const l = document.querySelector(".legal-ack"); if (l) { l.classList.add("legal-missing"); l.scrollIntoView({ block: "center" }); }
     $("#run").disabled = true; return;
   }
+  const part = pickedPart();
+  if (part && needsLogin()) { setStatus("log in to run this preset: it runs as a workflow, which the free paper does not cover"); return; }
   if (CFG && !canPay()) { renderNoPay(); $("#nopay").scrollIntoView({ block: "center" }); setStatus("add an API key first (step “Review prompt”)"); return; }
   SUBMITTING = true;
   $("#run").disabled = true;                       // disable NOW, not only once inside runBatch
@@ -1138,6 +1187,11 @@ async function run() {
     const keep = await screenDuplicates();         // resolve any already-extracted papers
     if (keep === null) { setStatus("cancelled"); $("#run").disabled = false; return; }
     if (!keep.length) { setStatus("all selected papers were already extracted — nothing to run"); $("#run").disabled = false; return; }
+    if (part) {                                     // its papers run as a workflow, in a project of their own
+      setStatus("setting up the project for these papers…");
+      try { await ensurePartProject(part); }
+      catch (e) { setStatus(`could not set up the run: ${e.message}`); $("#run").disabled = false; return; }
+    }
     STATUS = FILES.map((_, i) => (keep.includes(i) ? { state: "pending" } : { state: "skipped" }));
     renderResults();
     await runBatch(keep, true);                     // navigates away on success; re-enables on retry paths

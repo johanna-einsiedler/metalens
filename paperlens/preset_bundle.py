@@ -25,7 +25,7 @@ def _yaml(s) -> str:
 def citation_cff(spec: dict, release: dict, *, doi: str | None, concept_doi: str | None, card_url: str | None) -> str:
     meta = spec.get("meta") or {}
     cm = ps.card_meta(spec)
-    what = "import schema" if meta.get("mode") == "import" else "extraction preset"
+    what = "import schema" if ps.made_elsewhere(spec) else "extraction preset"
     lines = ["cff-version: 1.2.0", f"message: {_yaml('If you use this preset, please cite it as below.')}", "type: software",
              "title: " + _yaml(f"{meta.get('title') or spec['id']}: Metalens {what}"),
              f"version: v{release['number']}", f"date-released: {str(release.get('created_at') or '')[:10]}"]
@@ -82,6 +82,8 @@ def readme(spec: dict, release: dict, *, doi: str | None, concept_doi: str | Non
               "`PAPERLENS_PRESET_DIRS`, or in `<data>/presets/` of a local Metalens (`uvx metalens`), or load it under "
               "My workspace → Presets → Load preset file, and Metalens runs it",
               *(["- `prompt.md` — the author's task text, read by `preset.json`"] if meta.get("mode") != "import" else
+                [f"- (no prompt of its own: the workflow `{ps.runs_as(spec)}` makes its records, one step after the other, each step with its own prompt)"]
+                if ps.runs_as(spec) else
                 ["- (no prompt: this is an import schema — the records are produced outside Metalens)"]),
               *([f"- `card.md` — the card: {', '.join(card_sections(cm.get('text') or '')) or 'its prose'}"] if cm.get("text") else []),
               "- `fields.md` — every field the preset extracts, with type, evidence policy and confidence group",

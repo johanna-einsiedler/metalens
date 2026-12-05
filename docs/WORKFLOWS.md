@@ -624,6 +624,44 @@ project's two datasets — `robustness.assemble_tables` (role `tables`, under
 joint review, the release. The answers have the shapes of the pipeline's own files, so those can
 be supplied in place of the calls.
 
+### Parts of a chain as presets
+
+A preset can name a workflow that makes its records: `meta.workflow: <workflow id>` on a preset
+whose `meta.mode` is `"import"` (no prompt of its own). Such a preset is offered on "Turn a paper
+into data" beside the single-prompt presets, and its page lists the steps it runs. `meta.part_of:
+[<workflow id>]` names the listed workflow it is a part of, for the line "Part of the workflow …"
+on its tile and page.
+
+The three parts of the GenAI chain are made this way, each a cut of the whole contract
+(`genai-work-extraction`) with the field definitions word for word:
+
+| preset | steps (one model call each) | what a record holds |
+|---|---|---|
+| `genai-work-design` | exhibits, estimands, design | the study variables, each task's category, each arm's sample and AI |
+| `genai-work-units` | exhibits, estimands | tasks, arms, outcomes and one row per estimand (task × arm × reference × outcome × subgroup × horizon, where it is reported, in the paper's words) |
+| `genai-work-estimates` | exhibits, estimands, estimates | the units with one reference row and one contrast row per estimate, the numbers as printed |
+
+Each runs a small workflow of the same id (hidden from the Workflows page): the chain's own pass
+steps at the chain's pins, read once, then a compute step `document` (`genai_work.part_design`,
+`part_units`, `part_estimates` in `paperlens/chains/genai_work/parts.py`) that assembles the
+record with the chain's code — the canonical ids, every quote checked against the page text — and
+cuts it to the fields the preset declares, then the contract check. There is no second reading, no
+comparison of readings and no review: a part's records are not audited, and its card says so.
+The parts share their first steps: a paper that went through one part is not read again by
+another part, with the same model, for the steps they have in common (a stored reading is reused).
+The whole chain reads each step two or three times, which is a different request, so its readings
+and a part's are not exchanged.
+
+`scripts/genai_part_presets.py` writes the three presets and the three workflows from the whole
+contract and the chain (`--check` fails when a file is out of date; a test runs it), and
+`scripts/genai_part_tiles.py` draws their pictures.
+
+Picking such a preset and pressing Run calls `POST /api/presets/{id}/project`: it makes a project
+running the preset's workflow, with an empty dataset under the preset, and the page goes on as for
+any workflow — the run is planned (calls, credits), started, each PDF goes in through the run, and
+the project page follows it. A workflow run needs an account (or local mode); the logged-out free
+paper does not cover it.
+
 ### Compute steps
 
 A step of kind `compute` runs a chain's registered deterministic code per paper, free:
@@ -894,6 +932,7 @@ release, run_id}`. See `REPRODUCIBILITY.md`.
 | `GET /api/workflows/grammar`, `GET /api/checks`, `GET /api/presets/{id}/rules` | what the editor offers: the step kinds and review options this engine accepts, the checks registry with its parameters, the rules a preset's field names imply |
 | `POST /api/workflows/propose {questions, context?, feedback?, previous?, use_credits \| api_key+model \| base_url+model}` | a model proposes a preset to use (or a new preset document) and a workflow around it for what the user wants from the papers; the proposer validates both (a new preset's pin known before it is saved) and answers with the documents, path-prefixed problems, what it dropped, the calls per paper; one credit per proposal, a revision with feedback free, a failure refunded |
 | `GET /api/workflows/{id}/steps/{step}` | one step explained, for the workflow's public page: `{what, how: [sentence], preset, prompts: [{title, note, text}], code: [{title, note, file, line, source, url}], rules?}`; answers for the workflows the card answers for (a curated one, or a user workflow the caller may read) |
+| `POST /api/presets/{id}/project {title?}` | signed in: the project a preset's papers run in, for a preset a workflow makes (`meta.workflow`): the workflow's instance with an empty dataset under the preset → `{id, title, workflow, members: {role: dataset id}, schema_id}`; 404 for any other preset. `GET /api/presets` and a preset's card carry `runs: {workflow, contract, steps: [{id, kind, label, help, calls}], calls}` for such a preset |
 | `PATCH /api/datasets/{id}` `{workflow}` | declare the dataset's workflow |
 | `GET /api/datasets/{id}/workflow` | the panel: steps with states, the active run, the gate |
 | `GET /api/datasets/{id}/workflow/steps/{step}` | one step in detail, for the panel under the diagram: its declaration and, run by run (newest first), the papers it ran on and what came of each — a pass's calls and findings, an extraction's records, a check's findings by severity, a review's items checked per paper and per coder; error messages for the owner only |

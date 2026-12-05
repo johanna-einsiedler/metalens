@@ -74,6 +74,20 @@ def test_each_part_is_a_cut_of_the_whole_contract_and_names_the_workflow_that_ma
     assert all(part_of[pid] == [{"id": CHAIN, "title": "GenAI at work — Experiments"}] for pid in PARTS)
 
 
+def test_a_part_is_called_an_extraction_preset_where_an_import_schema_is_named() -> None:
+    """Its records are made here, by a workflow: a release, a citation file and the bundle's
+    README call it an extraction preset, and only a preset made elsewhere an import schema."""
+    from paperlens import preset_bundle, preset_releases
+    allp = presets.load_all()
+    part, tables = allp["genai-work-units"], allp["econ-regression-tables"]
+    assert not ps.made_elsewhere(part) and ps.runs_as(part) == "genai-work-units"
+    assert ps.made_elsewhere(tables) and ps.runs_as(tables) is None
+    assert preset_releases._what(part) == "extraction preset" and preset_releases._what(tables) == "import schema"   # noqa: SLF001
+    rel = {"number": 1, "created_at": "2026-12-05T00:00:00"}
+    cff = preset_bundle.citation_cff(part, rel, doi=None, concept_doi=None, card_url=None)
+    assert "Metalens extraction preset" in cff and "import schema" not in cff
+
+
 def test_a_preset_may_name_a_workflow_only_when_it_has_no_prompt() -> None:
     spec = json.loads(json.dumps(presets.load_all()["summarize"]))
     spec["meta"]["workflow"] = "genai-work-units"

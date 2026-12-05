@@ -1230,3 +1230,20 @@ a.ds-next-opt:hover { border-color: var(--accent); background: var(--accent-wash
 .wf-runblock summary { cursor: pointer; }
 .wf-papers { margin-top: 6px; font-size: 12.5px; }
 .wf-err { color: var(--error); font-size: 12px; }
+
+/* a preset that runs several steps: the steps in place of a prompt ("Turn a paper into data", step 3) */
+.part-steps { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); padding: 12px 14px; margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; }
+.part-steps p { margin: 0 0 8px; }
+.part-steps .ps-list { margin: 0 0 10px; padding-left: 22px; }
+.part-steps .ps-list li { margin: 4px 0; }
+.part-steps .ps-name { font-weight: 600; }
+.part-steps .ps-calls { margin-left: 8px; font-size: 12px; color: var(--text-muted); }
+.part-steps .ps-help { display: block; font-size: 12.5px; color: var(--text-muted); }
+.part-steps .ps-foot { font-size: 12.5px; color: var(--text-muted); margin: 0; }
+.part-steps .ps-login { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--accent-wash); border: 1px solid var(--accent-3); }
+/* the same steps on the preset's page, each a fold with the step's explanation */
+.pc-runs { margin: 0 0 12px; padding-left: 22px; max-width: 880px; }
+.pc-runs li { margin: 2px 0; }
+.pc-run-body { padding: 4px 12px 10px; border-top: 1px solid var(--border); font-size: 14px; }
+.pc-run-body h4 { margin: 10px 0 4px; font-size: 13px; }
+.pc-run-body p { margin: 0 0 8px; line-height: 1.5; }

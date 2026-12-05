@@ -25,11 +25,11 @@ export const partOf = (workflows) => ((workflows || []).length
 export function presetTile(p) {
   return `<article class="tile${p.hidden ? " tile-hidden" : ""}"><a class="tile-a" href="/preset?id=${encodeURIComponent(p.id)}">
     ${picture(p)}
-    <div class="tile-body"><span class="tile-k">${kicker(p)}${p.hidden ? ` <span class="tile-new">builder-only</span>` : ""}${p.mode === "import" ? ` <span class="tile-new">import schema</span>` : ""}</span>
+    <div class="tile-body"><span class="tile-k">${kicker(p)}${p.hidden ? ` <span class="tile-new">builder-only</span>` : ""}${p.mode === "import" && !p.runs ? ` <span class="tile-new">import schema</span>` : ""}</span>
       <h3 class="tile-h">${esc(p.title || p.id)}</h3>${kws(p.keywords)}
       <p class="tile-p clamp">${esc(p.tagline || p.description || "")}</p>
       ${(p.authors || []).length ? `<p class="tile-by">${esc(by(p.authors))}</p>` : ""}</div></a>
-    <div class="tile-foot">${partOf(p.workflows)}${counts(p.counts || { datasets: 0, records: 0, papers: 0, dashboards: 0 })}${p.mode === "import" ? " · data produced outside Metalens" : ""}</div></article>`;
+    <div class="tile-foot">${partOf(p.workflows)}${counts(p.counts || { datasets: 0, records: 0, papers: 0, dashboards: 0 })}${p.runs ? ` · ${p.runs.calls} model call${p.runs.calls === 1 ? "" : "s"} per paper` : p.mode === "import" ? " · data produced outside Metalens" : ""}</div></article>`;
 }
 
 // fill `el` with the tiles of every curated preset this brand offers

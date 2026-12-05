@@ -246,6 +246,7 @@ export const api = {
   ingest: (body) => req(`/api/ingest`, json(body)),                    // JSON only, no PDF
   myPresets: () => req(`/api/presets/mine`),
   presetPrompt: (id) => req(`/api/presets/${id}/prompt`),
+  presetProject: (id, body) => req(`/api/presets/${id}/project`, json(body || {})),   // the project a preset's papers run in (a preset a workflow makes)
   presetDetail: (id) => req(`/api/presets/${encodeURIComponent(id)}/detail`),
   presetCards: () => req(`/api/presets/cards`),
   presetCard: (id) => req(`/api/presets/${encodeURIComponent(id)}/card`),

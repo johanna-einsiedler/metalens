@@ -243,7 +243,7 @@ def preset_metadata(spec: dict, rel: dict, *, card_url: str | None, dataset_dois
     from . import preset_spec as ps
     meta = spec.get("meta") or {}
     cm = ps.card_meta(spec)
-    what = "import schema" if meta.get("mode") == "import" else "extraction preset"
+    what = "import schema" if ps.made_elsewhere(spec) else "extraction preset"
     counts = ps.field_docs(spec)["counts"]
     desc = [html.escape(meta.get("description") or ""), html.escape(rel.get("notes") or ""),
             html.escape(f"Release v{rel['number']} of a Metalens {what}: {counts['fields']} fields"
