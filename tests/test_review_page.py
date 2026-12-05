@@ -61,6 +61,7 @@ def test_a_readers_document_is_read_only_in_every_layout() -> None:
         assert f"body.reader {sel}" in hidden, sel
     banner = _fn(js, "readerBanner")
     assert "read-only" in banner and "DATA.public_view.dataset_id" in banner and "quoted passage" in banner
+    assert "found < n / 2" in banner and "another paper, or another version" in banner       # the wrong PDF is said, not left to be guessed
 
 
 def test_a_readers_own_view_is_theirs_to_delete_and_leads_back_to_the_paper() -> None:

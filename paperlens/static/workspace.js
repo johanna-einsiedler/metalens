@@ -1698,7 +1698,9 @@ function readerBanner() {
   }
   if (DATA.view_of) {
     const n = (DATA.evidence || []).length, found = (DATA.evidence || []).filter((e) => (e.rect || []).length).length;
+    const few = n > 0 && found < n / 2;                     // most passages missing: another paper's PDF, or another version of this one
     return `<div class="ro-banner reader-banner">Your own view of this paper, with the PDF you added — read-only. ${found} of ${n} quoted passage${n === 1 ? "" : "s"} found in it.`
+      + (few ? ` <b>That is few: this PDF is probably another paper, or another version of this one.</b> Delete this view (the bin above) to add another PDF.` : "")
       + (DATA.view_of.dataset_id ? ` <a href="/dataset?id=${encodeURIComponent(DATA.view_of.dataset_id)}">${esc(DATA.view_of.dataset_title || "the dataset")} ↗</a>` : "") + `</div>`;
   }
   return "";
