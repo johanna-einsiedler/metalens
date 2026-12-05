@@ -68,7 +68,7 @@ IDENTITY_FIELDS = (
 _ALLOWED_KEYS = {
     "root": {"format", "id", "version", "meta", "prompt", "paper", "entries", "confidence", "display", "card"},
     "meta": {"title", "tagline", "description", "mode", "hidden", "brands", "source_url", "update",
-             "authors", "keywords", "license", "related", "evaluated_with"},
+             "authors", "keywords", "license", "related", "evaluated_with", "workflow", "part_of"},
     "prompt": {"file", "text", "params", "generate"},
     "param": {"type", "label", "help", "default", "columns", "numbered", "empty", "block"},
     "paper": {"fields"},
@@ -448,6 +448,18 @@ def validate(spec: dict) -> tuple[list[str], list[str]]:
         su = meta.get("source_url")
         if su is not None and not (isinstance(su, str) and su.startswith(("http://", "https://"))):
             E("$.meta.source_url must be an http(s) URL (where the pipeline that produces this data lives)")
+        # A preset whose records a WORKFLOW makes from a PDF (pass steps, then a compute that writes
+        # the document): it has no prompt of its own — the prompts are the passes' — yet it is run
+        # here, so the extraction picker offers it and runs that workflow.
+        wf = meta.get("workflow")
+        if wf is not None:
+            if not (isinstance(wf, str) and ID_RE.match(wf)):
+                E("$.meta.workflow must be the id of the workflow that makes this preset's records from a PDF")
+            elif meta.get("mode") != "import":
+                E("$.meta.workflow only applies when meta.mode is \"import\": the workflow's steps hold the prompts, the preset none")
+        po = meta.get("part_of")
+        if po is not None and not (isinstance(po, list) and all(isinstance(x, str) and ID_RE.match(x) for x in po)):
+            E("$.meta.part_of must be a list of workflow ids (the listed workflows this preset is a part of)")
         # The declared UPDATE PROCESS: what happens when the dataset grows. Steps are run
         # owner-triggered, each yielding a reviewable draft; the preset only declares the
         # SHAPES (which column feeds which step), the dataset holds the state.
@@ -1179,6 +1191,18 @@ def label(spec: dict) -> str:
 
 
 # ── the card: a curated preset's documentation and credits ───────────────────
+
+def runs_as(spec: dict) -> str | None:
+    """The workflow that makes this preset's records from a PDF (``meta.workflow``), if it names
+    one: such a preset is run in Metalens although it carries no prompt."""
+    wf = (spec.get("meta") or {}).get("workflow")
+    return wf if isinstance(wf, str) and wf else None
+
+
+def made_elsewhere(spec: dict) -> bool:
+    """An import schema in the strict sense: its records are produced outside Metalens."""
+    return (spec.get("meta") or {}).get("mode") == "import" and not runs_as(spec)
+
 
 def has_card(spec: dict) -> bool:
     """A curated preset is one that carries a card — the condition for being listed in the

@@ -1,0 +1,632 @@
+{
+  "format": 2,
+  "id": "genai-work-units",
+  "version": 1,
+  "meta": {
+    "title": "GenAI at work — units of the estimates",
+    "tagline": "What a study of generative AI at work estimates: its tasks, the arms of each, the outcomes, and one row per estimand with its subgroup and horizon.",
+    "description": "One entry per task the participants performed, with its arms (the reference arm first), the outcomes it is scored on and one row per estimand: a task, an arm against its reference arm, an outcome, a subgroup and a horizon, with the sentence of the paper that reports it and the tables and figures where its result is printed. No number is read here. Two steps of the GenAI-at-work workflow, each read once: the tables and figures as printed, then the units.",
+    "mode": "import",
+    "hidden": false,
+    "brands": [
+      "metalens"
+    ],
+    "workflow": "genai-work-units",
+    "part_of": [
+      "genai-work-chain"
+    ],
+    "authors": [
+      {
+        "family": "Einsiedler",
+        "given": "Johanna",
+        "orcid": "0000-0002-6312-6861",
+        "affiliation": "University of Basel; University of Copenhagen"
+      },
+      {
+        "family": "del Rio Chanona",
+        "given": "Maria"
+      },
+      {
+        "family": "Teutloff",
+        "given": "Ole"
+      }
+    ],
+    "keywords": [
+      "generative AI",
+      "work",
+      "estimands",
+      "experiments",
+      "evidence synthesis"
+    ],
+    "license": "CC-BY-4.0"
+  },
+  "card": {
+    "file": "genai-work-units.card.md"
+  },
+  "prompt": {
+    "text": "",
+    "params": {}
+  },
+  "paper": {
+    "fields": []
+  },
+  "entries": {
+    "key": "tasks",
+    "label": "Task",
+    "help": "one per distinct task the participants performed, with its arms (the reference arm included), outcomes, estimands",
+    "cardinality": "many",
+    "id_field": "task_id",
+    "title": "{task_id} · {task_name}",
+    "evidence": "row",
+    "fields": [
+      {
+        "name": "task_id",
+        "type": "string",
+        "label": "Task id",
+        "help": "T1, T2, ... in the order the paper presents the tasks; S2.T1 when the paper's studies are numbered and repeat tasks",
+        "evidence": "row"
+      },
+      {
+        "name": "task_name",
+        "type": "string",
+        "label": "Task name",
+        "help": "a short unique name for the task made from the paper's description: 'classification of chest X-rays', 'mid-level professional writing', 'customer support chats'",
+        "evidence": "row",
+        "confidence": "task"
+      },
+      {
+        "name": "task_description",
+        "type": "text",
+        "label": "Task description",
+        "help": "what the people in the study were asked to do, in two or three sentences from the paper: the material they worked on, the product they delivered, how long they had",
+        "evidence": "row",
+        "confidence": "task"
+      }
+    ],
+    "children": [
+      {
+        "key": "arms",
+        "label": "Arm",
+        "help": "one per condition of the task, the reference arm first",
+        "title": "{arm_id} · {arm_label}",
+        "evidence": "row",
+        "fields": [
+          {
+            "name": "arm_id",
+            "type": "string",
+            "label": "Arm id",
+            "help": "C for the reference arm, T1, T2, ... for the treatment arms of this task, in the paper's order",
+            "evidence": "row"
+          },
+          {
+            "name": "arm_label",
+            "type": "string",
+            "label": "Arm label",
+            "help": "the paper's own name for the condition ('Control', 'ChatGPT access', 'GPT-4 + overview')",
+            "evidence": "row"
+          },
+          {
+            "name": "is_baseline",
+            "type": "boolean",
+            "label": "Reference arm",
+            "help": "true for the one arm of the task the others are compared with: usually the people doing the work without the AI, or before getting it; control_type says what the comparison is",
+            "evidence": "row"
+          },
+          {
+            "name": "control_type",
+            "type": "enum",
+            "label": "Control type",
+            "help": "what the reference arm is, on the reference arm only (null on the treatment arms)",
+            "options": [
+              {
+                "value": "no_ai_concurrent",
+                "label": "no AI, concurrent group",
+                "help": "a concurrent group or condition doing the task without the AI, drawn from the same pool (randomized or assigned; design_type says which)"
+              },
+              {
+                "value": "no_ai_prior",
+                "label": "no AI, the same units before",
+                "help": "the same people or units before access: a pre-period, an own baseline, the not-yet-treated state of a rollout"
+              },
+              {
+                "value": "no_ai_after",
+                "label": "no AI, the same units after",
+                "help": "the same people or units after the AI was taken away (a ban, an outage, the end of access): the time or group with the AI is the treatment arm, the one without it the reference arm, whatever the paper calls the treatment"
+              },
+              {
+                "value": "placebo_tool",
+                "label": "another, non-AI tool",
+                "help": "the comparison condition got a non-AI aid instead: a search engine, documentation, templates, a checklist, non-generative software"
+              },
+              {
+                "value": "other_ai",
+                "label": "another AI",
+                "help": "a different AI system or configuration is the comparison (an older model, no retrieval, a different prompt or interface, non-agentic); every arm uses AI"
+              },
+              {
+                "value": "expert_benchmark",
+                "label": "expert benchmark",
+                "help": "unassisted experts or incumbents whose performance is the reference for AI-assisted others: a different population, not an assigned condition"
+              },
+              {
+                "value": "ai_alone",
+                "label": "the AI alone",
+                "help": "the AI's own output with no human; recorded only when the paper's contrast is against it, with n_arm null"
+              },
+              {
+                "value": "external_norm",
+                "label": "external norm",
+                "help": "a published norm, a historical rate or a market benchmark; no participants"
+              },
+              {
+                "value": "none",
+                "label": "None",
+                "help": "no comparison: a single arm, descriptive"
+              }
+            ],
+            "allow_other": true,
+            "evidence": "value",
+            "confidence": "arm"
+          },
+          {
+            "name": "sample_population",
+            "type": "string",
+            "label": "Sample population",
+            "help": "who the people in this arm are, in the paper's own words: 'BCG consultants', 'third-year law students', 'customer support agents of a Fortune 500 firm'",
+            "evidence": "value",
+            "confidence": "arm"
+          },
+          {
+            "name": "n_arm",
+            "type": "integer",
+            "label": "People in the arm",
+            "help": "human subjects who did this task in this arm; null if not stated",
+            "evidence": "value",
+            "confidence": "arm"
+          },
+          {
+            "name": "arm_description",
+            "type": "text",
+            "label": "What this arm got",
+            "help": "tool, access, training, prompts, restrictions: what made this condition what it was",
+            "evidence": "value",
+            "confidence": "arm"
+          },
+          {
+            "name": "treatment",
+            "type": "text",
+            "label": "Treatment",
+            "help": "what this arm got that the reference arm did not — the tool, the access, the instruction — in the paper's words; empty for the reference arm"
+          }
+        ]
+      },
+      {
+        "key": "outcomes",
+        "label": "Outcome",
+        "help": "one per measure the task is scored on, the coder's list",
+        "title": "{outcome_id} · {outcome_finding}",
+        "evidence": "row",
+        "fields": [
+          {
+            "name": "outcome_id",
+            "type": "string",
+            "label": "Outcome id",
+            "help": "O1, O2 … in the paper's order",
+            "evidence": "row"
+          },
+          {
+            "name": "outcome_name",
+            "type": "string",
+            "label": "Measure",
+            "help": "the outcome as the paper names it: 'time taken', 'average grade'",
+            "evidence": "row"
+          },
+          {
+            "name": "how_measured",
+            "type": "string",
+            "label": "How measured",
+            "help": "who or what produced the measure and against what standard: blinded professional graders on a 1-7 rubric, self-reported minutes, a timer",
+            "evidence": "row"
+          },
+          {
+            "name": "composite_of",
+            "type": "list",
+            "label": "Composite of",
+            "help": "when the outcome is an index or a composite, the outcome names (or outcome_ids) it is made of; empty for a single measure"
+          },
+          {
+            "name": "outcome_unit",
+            "type": "string",
+            "label": "Unit",
+            "help": "the unit or scale of the measure as printed: 'minutes', '1-7 scale', 'percent correct', 'USD', 'count'; null when the paper gives none",
+            "evidence": "none"
+          },
+          {
+            "name": "outcome_direction",
+            "type": "enum",
+            "label": "Better side",
+            "help": "up if higher values are better (quality, output); down if lower is better (time, errors); neutral for a quantity without a better side",
+            "options": [
+              {
+                "value": "up",
+                "label": "Up"
+              },
+              {
+                "value": "down",
+                "label": "Down"
+              },
+              {
+                "value": "neutral",
+                "label": "Neutral"
+              }
+            ],
+            "evidence": "none"
+          },
+          {
+            "name": "outcome_type",
+            "type": "enum",
+            "label": "Outcome class",
+            "help": "what kind of outcome the measure is, by what was measured and not by its name; every outcome measured while the treatment arm has the AI in use, with a with-versus-without-AI contrast, is a row; an outcome measured afterwards without the AI (a post-test, a retention test, later unaided work) is not a row: name it in task_notes",
+            "options": [
+              {
+                "value": "performance",
+                "label": "work performance",
+                "help": "the work produced or the task performed, measured by graders, instruments, timers, counts or an answer key: time, output volume, quality, accuracy, errors, completion, creativity or novelty rated by others"
+              },
+              {
+                "value": "behaviour",
+                "label": "Behaviour",
+                "help": "what people did, observed: use or adoption of the AI, reliance on or acceptance of its suggestions, take-up of the assigned condition, time allocation across tasks, effort, help-seeking, collaboration"
+              },
+              {
+                "value": "subjective",
+                "label": "subjective report",
+                "help": "what people reported about themselves or the work: satisfaction, enjoyment, well-being, stress, perceived agency or autonomy, trust, confidence, self-assessed performance, beliefs, attitudes, intentions"
+              },
+              {
+                "value": "labour_market",
+                "label": "labour market",
+                "help": "employment status, retention or attrition, earnings, hours, promotion, hiring"
+              }
+            ],
+            "evidence": "none"
+          },
+          {
+            "name": "outcome_finding",
+            "type": "enum",
+            "label": "Finding type",
+            "help": "the finer kind of outcome this row measures",
+            "options": [
+              {
+                "value": "productivity_time",
+                "label": "Time taken",
+                "help": "time to complete a piece of work, or output per period: durations, counts per period, throughput, completion share"
+              },
+              {
+                "value": "productivity_quality",
+                "label": "Output quality",
+                "help": "the quality of the work: ratings on a scale, pass or acceptance rates, error and revision counts"
+              },
+              {
+                "value": "employment_hiring",
+                "label": "Employment or hiring",
+                "help": "employment status, hiring, retention or attrition as the outcome"
+              },
+              {
+                "value": "wages_earnings",
+                "label": "Wages or earnings",
+                "help": "pay, earnings or income as the outcome"
+              },
+              {
+                "value": "labor_demand",
+                "label": "Labour demand",
+                "help": "demand for workers or for a kind of work: vacancies, postings, hours demanded"
+              },
+              {
+                "value": "skill_split",
+                "label": "Skill split",
+                "help": "Lower- vs higher-skill effect"
+              },
+              {
+                "value": "task_shift",
+                "label": "Task shift",
+                "help": "Change in share/volume of a kind of work"
+              },
+              {
+                "value": "output_diversity",
+                "label": "Output diversity",
+                "help": "Collective output diversity across people or items"
+              },
+              {
+                "value": "performance_dispersion",
+                "label": "Performance dispersion",
+                "help": "the spread of performance across people: a slope by baseline skill, a variance, a correlation across tasks"
+              },
+              {
+                "value": "adoption_usage",
+                "label": "Adoption or usage of the AI",
+                "help": "adoption or usage of AI as the outcome"
+              },
+              {
+                "value": "secondary_outcome",
+                "label": "Secondary outcome",
+                "help": "well-being, attitudes, beliefs, trust"
+              }
+            ],
+            "allow_other": true,
+            "evidence": "none"
+          },
+          {
+            "name": "outcome_measure_kind",
+            "type": "enum",
+            "label": "Measure kind",
+            "help": "for a performance outcome, what the measure counts: one level below the finding type, which follows from it (durations, counts per period, throughput and completion shares are time taken; ratings, pass rates and error counts are quality; a dispersion statistic is dispersion); null for an outcome of another class",
+            "options": [
+              {
+                "value": "duration",
+                "label": "duration per task or work item",
+                "help": "time to complete a defined piece of work: minutes per task, handle time, hours to completion, time to reply"
+              },
+              {
+                "value": "output_count",
+                "label": "output count per period",
+                "help": "pieces of work completed in a period: pull requests, commits, documents, emails replied to"
+              },
+              {
+                "value": "throughput",
+                "label": "throughput rate",
+                "help": "output per unit of time: resolutions per hour, chats per hour"
+              },
+              {
+                "value": "completion_share",
+                "label": "completion share or composite index",
+                "help": "the share of a task completed, or a quality-over-time index"
+              },
+              {
+                "value": "rating",
+                "label": "rating on a scale",
+                "help": "quality judged by graders, experts or a model on a scale: a 1 to 7 quality score, a 4.0 grade, creativity, coherence"
+              },
+              {
+                "value": "pass_rate",
+                "label": "pass, acceptance or resolution rate",
+                "help": "the share of work that meets a standard: correctness, build success, approval, resolution"
+              },
+              {
+                "value": "error_count",
+                "label": "error and revision counts",
+                "help": "defects or rework counted on the output: hallucinations, review comments, merge conflicts"
+              },
+              {
+                "value": "dispersion",
+                "label": "dispersion between workers",
+                "help": "a statistic of the spread of performance across people: a slope by baseline skill, a variance, a correlation of grades across tasks"
+              }
+            ],
+            "allow_other": true,
+            "evidence": "none"
+          },
+          {
+            "name": "outcome_measured_on",
+            "type": "enum",
+            "label": "Measured on",
+            "help": "whom or what the measure is taken on",
+            "options": [
+              {
+                "value": "worker",
+                "label": "the worker",
+                "help": "the person doing the task: their time, throughput, errors, use of the tool, self-reports"
+              },
+              {
+                "value": "output",
+                "label": "the output",
+                "help": "the work product, graded by others or against a key"
+              },
+              {
+                "value": "recipient",
+                "label": "the recipient",
+                "help": "the person the work is for: a patient's comprehension of a consultation, a customer's satisfaction with the service"
+              }
+            ],
+            "evidence": "none"
+          }
+        ]
+      },
+      {
+        "key": "estimands",
+        "label": "Estimand",
+        "help": "one per task × arm × reference arm × outcome × subgroup × horizon the paper reports a result for, with the sentence that reports it",
+        "title": "{estimand_id}",
+        "evidence": "row",
+        "fields": [
+          {
+            "name": "estimand_id",
+            "type": "string",
+            "label": "Estimand id",
+            "help": "the id the reading gave the estimand",
+            "evidence": "row"
+          },
+          {
+            "name": "arm",
+            "type": "string",
+            "label": "Arm",
+            "help": "the arm_id this row is for",
+            "evidence": "row"
+          },
+          {
+            "name": "vs_arm",
+            "type": "string",
+            "label": "Compared with",
+            "help": "the arm_id the effect is measured against, usually C; null on a reference-arm row, which carries only n, mean and sd",
+            "evidence": "none"
+          },
+          {
+            "name": "outcome",
+            "type": "string",
+            "label": "Outcome",
+            "help": "the id (O1 …) of the outcome in the coder's outcomes list",
+            "evidence": "none"
+          },
+          {
+            "name": "measure",
+            "type": "string",
+            "label": "Measure",
+            "help": "the outcome as the paper names it: 'time to complete', 'quality grade', 'tickets resolved per hour'",
+            "evidence": "row"
+          },
+          {
+            "name": "subgroup",
+            "type": "string",
+            "label": "Subgroup",
+            "help": "'full sample', or the subset this row is for: of people ('bottom half of baseline ability'), of tasks ('routine topics'), of sites, of time since treatment",
+            "evidence": "row"
+          },
+          {
+            "name": "horizon",
+            "type": "string",
+            "label": "Horizon",
+            "help": "when the outcome is measured relative to AI access: 'same session', '8 weeks after rollout'; null if a single cross-section",
+            "evidence": "row"
+          },
+          {
+            "name": "contrast_type",
+            "type": "enum",
+            "label": "Contrast type",
+            "help": "what the effect compares; null on a reference-arm row",
+            "options": [
+              {
+                "value": "ai_vs_no_ai",
+                "label": "AI vs no AI",
+                "help": "an AI arm against a no-AI reference arm (concurrent or placebo tool)"
+              },
+              {
+                "value": "pre_vs_post",
+                "label": "post vs pre",
+                "help": "the same units after getting the AI against before"
+              },
+              {
+                "value": "ai_vs_ai",
+                "label": "AI vs AI",
+                "help": "two AI arms against each other (two tools, two models)"
+              },
+              {
+                "value": "ai_variant",
+                "label": "AI variant",
+                "help": "an AI arm against the same AI with a feature, prompt or interface changed"
+              },
+              {
+                "value": "dose",
+                "label": "Dose",
+                "help": "more versus less use or access to the same AI"
+              },
+              {
+                "value": "vs_benchmark",
+                "label": "vs benchmark",
+                "help": "an arm against a benchmark that is not a condition of the study: unassisted experts, a published norm"
+              },
+              {
+                "value": "human_ai_vs_ai",
+                "label": "human+AI vs AI alone",
+                "help": "people using the AI against the AI's own output with no human"
+              },
+              {
+                "value": "interaction",
+                "label": "Interaction",
+                "help": "the difference between two subgroups' AI effects"
+              },
+              {
+                "value": "association",
+                "label": "Association",
+                "help": "users against non-users without assignment"
+              }
+            ],
+            "allow_other": true,
+            "evidence": "none"
+          },
+          {
+            "name": "reported_in",
+            "type": "string",
+            "label": "Reported in",
+            "help": "the tables and figures that report a result for it",
+            "evidence": "row"
+          },
+          {
+            "name": "statement",
+            "type": "text",
+            "label": "In words",
+            "evidence": "row",
+            "help": "the estimand in one sentence: the task, the arm against its reference arm, the outcome, the subgroup and the horizon"
+          }
+        ]
+      }
+    ]
+  },
+  "confidence": {
+    "levels": [
+      "high",
+      "medium",
+      "low"
+    ],
+    "notes": true,
+    "groups": [
+      {
+        "id": "task",
+        "label": "Task",
+        "scope": "entry",
+        "help": "what the task was, its category, occupation and work activities"
+      },
+      {
+        "id": "arm",
+        "label": "Arm",
+        "scope": "child",
+        "help": "the conditions of the task: what the reference arm is, who the arm's people are, the tool and its role, what the arm got"
+      }
+    ]
+  },
+  "display": {
+    "tabs": [
+      {
+        "id": "estimands",
+        "label": "Estimands",
+        "fields": [
+          "estimands"
+        ]
+      },
+      {
+        "id": "outcomes",
+        "label": "Outcomes",
+        "fields": [
+          "outcomes"
+        ]
+      },
+      {
+        "id": "arms",
+        "label": "Arms",
+        "fields": [
+          "arms"
+        ]
+      },
+      {
+        "id": "task",
+        "label": "Task",
+        "fields": [
+          "task_id",
+          "task_name",
+          "task_description"
+        ]
+      }
+    ],
+    "entries": "cards",
+    "grid_rows": "estimands",
+    "triage": "low_confidence_first",
+    "paper_panel": "collapsed",
+    "locate": {
+      "estimands": {
+        "anchor_fields": [
+          "measure",
+          "subgroup"
+        ]
+      }
+    }
+  }
+}
