@@ -702,6 +702,17 @@ tr.stg-group.dropped td { color: var(--text-muted); text-decoration: line-throug
 .runsbody .differs { background: var(--conf-med-bg); }
 .ro-banner { padding: 6px 10px; margin-bottom: 8px; font-size: 12.5px; color: #7a5325; background: #fdf3e3;
              border: 1px solid #ecdfc8; border-radius: var(--radius-sm); }
+/* a public dataset's paper, for a reader who brings its PDF (workspace.js, mountOwnPdf) */
+.ownpdf { max-width: 520px; margin: 48px auto; padding: 22px 24px; border: 1.5px dashed var(--line, #d7dde5); border-radius: 12px; background: #fff; font-size: 14px; line-height: 1.5; }
+.ownpdf h3 { margin: 0 0 8px; font-size: 17px; }
+.ownpdf p { margin: 0 0 10px; }
+.ownpdf .ownpdf-paper { font-size: 13px; padding: 8px 10px; background: #f5f7fa; border-radius: 8px; }
+.ownpdf .ownpdf-pick { cursor: pointer; }
+.ownpdf .ownpdf-or { font-size: 13px; margin-left: 8px; }
+.ownpdf #ownpdf-msg { margin: 10px 0 0; min-height: 1.2em; }
+.ownpdf .ownpdf-fine { font-size: 12.5px; margin: 10px 0 0; }
+.ownpdf.over { border-color: var(--accent, #1f4e63); background: #f2f8fa; }
+.ownpdf.busy .ownpdf-pick, .ownpdf.busy .ownpdf-or { opacity: .45; pointer-events: none; }
 body.ro .verify, body.ro .recdel, body.ro .rv-addrow, body.ro .rv-rowdel, body.ro .rv-rowsel, body.ro .rv-rowdel-sel,
 body.ro #addfinding, body.ro #deldoc, body.ro .rv-cand:not([disabled]) { display: none !important; }
 /* coders (paperlens/coders.py): a coder changes values and gives verdicts in their own coding, never the shape of the data;

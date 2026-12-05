@@ -209,6 +209,7 @@ export const api = {
   setDocumentField: (docId, key, value) => req(`/api/documents/${docId}/set-field`, json({ key, value })),
   updatePaper: (docId, fields, extra) => req(`/api/documents/${docId}/paper`, { method: "PATCH",   // {fields} whole values, {patch} single cells; extra: fetch options (keepalive)
     headers: { "content-type": "application/json" }, body: JSON.stringify(fields), ...(extra || {}) }),
+  documentWithPdf: (id, formData) => req(`/api/documents/${id}/with-pdf`, { method: "POST", body: formData }),   // a reader's own copy of a public dataset's paper, with the PDF they bring
   documentView: (id, coder, task) => req(`/api/documents/${id}/view${qs({ coder, task })}`),   // coder: the owner's look at one coding; task: "<run>:<step>", the document through the task's template
   answers: (docId, body) => req(`/api/documents/${docId}/answers`, json(body)),                  // {task, record_id?, unit, answers}: a coder's answers on one unit
   templates: () => req(`/api/templates`),

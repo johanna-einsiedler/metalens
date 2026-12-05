@@ -46,6 +46,7 @@ let QUEUE = null;                                        // ?queue=<run>:<step>:
 let PREFETCH = null;                                     // a queue paper's view fetched ahead (the first while the sidebar's lists load, then the next one): {docId, task, as, p, at}
 let QUEUE_ALL = false;                                   // show every entry of the open paper, not only the drawn ones
 let CODER = false;                                       // the viewer codes this dataset (paperlens/coders.py): what they see and change is their own coding
+let VISITOR = false;                                     // the dataset in view is someone else's public one: its papers read-only and without pages, unless the reader brings a paper's PDF
 let VIEW_AS = null;                                      // the owner looking at one coder's coding (?coder=<user id>), read-only
 try { TRIAGE = localStorage.getItem("metalens_triage") || TRIAGE; AUTOADV = localStorage.getItem("metalens_autoadvance") !== "0"; } catch { /* */ }
 let TRIAGE_FROM_URL = false;                             // ?triage=checks from the Workflow panel: this visit's order, over the preset's default
@@ -510,6 +511,9 @@ async function init() {
       if (ov && ov.kind === "workflow") {
         PROJECT_MEMBERS = (ov.members || []).filter((m) => m.dataset).map((m) => m.dataset.id);
         DOCS = await workflowDocs();
+      } else if (ov && ov.visibility === "public" && !ov.viewer_is_owner && !ov.viewer_is_coder) {
+        VISITOR = true;                                    // someone else's public dataset: its papers, to read
+        DOCS = (ov.documents || []).slice();
       } else {
         DOCS = (await api.documents({ dataset: PROJECT })).documents || [];
       }
@@ -535,6 +539,29 @@ async function init() {
     if (!wantDoc && firstPending) wantDoc = firstPending.document_id;
     renderQueueBar();
   }
+  // a document asked for by id but absent from the list. A paper of someone else's PUBLIC dataset
+  // (a link from its dataset page, a chart, the catalogue) opens among that dataset's papers,
+  // read-only; a RUN of a pipeline, opened from its final's trace or runs tab, gets a tab of its
+  // own (read-only, see load()).
+  if (wantDoc && !DOCS.some((d) => d.document_id === wantDoc)) {
+    try {
+      const v = await api.documentView(wantDoc);
+      if (v && v.public_view) {
+        VISITOR = true; PROJECT = v.public_view.dataset_id; PROJECT_TITLE = v.public_view.dataset_title || ""; PROJECT_MODE = null; PROJECT_MEMBERS = null;
+        let list = [];
+        try { list = (await api.datasetOverview(PROJECT)).documents || []; } catch { /* the one paper, then */ }
+        DOCS = list.some((d) => d.document_id === wantDoc) ? list
+          : [{ document_id: wantDoc, n_records: (v.records || []).filter((r) => !r.screened_empty).length, filename: v.filename, title: v.paper && v.paper.title, screened: false }];
+        PREFETCH = { docId: wantDoc, task: null, as: VIEW_AS, p: Promise.resolve(v), at: Date.now() };   // load() takes this answer, it does not ask again
+      } else if (v && v.read_only && !v.view_of) {
+        DOCS.unshift({ document_id: wantDoc, n_records: (v.records || []).filter((r) => !r.screened_empty).length,
+                       filename: `${v.filename || (v.paper && v.paper.title) || "document"} · run ${(v.pass_index ?? 0) + 1}`,
+                       title: v.paper && v.paper.title, screened: false });
+      } else if (v && v.view_of) {                         // the reader's own copy, older than the list shows
+        DOCS.unshift({ document_id: wantDoc, n_records: (v.records || []).filter((r) => !r.screened_empty).length, filename: v.filename, title: v.paper && v.paper.title, screened: false });
+      }
+    } catch { /* not ours or gone: the list's first document opens */ }
+  }
   if (!DOCS.length) {
     renderDocTabs();
     $("#pages").innerHTML = `<div class="empty-state">
@@ -544,16 +571,6 @@ async function init() {
       </div>`;
     $("#panelbody").innerHTML = "";
     return;
-  }
-  // a document asked for by id but absent from the list — a RUN of a pipeline, opened from its
-  // final's trace or runs tab — gets a tab of its own (read-only, see load())
-  if (wantDoc && !DOCS.some((d) => d.document_id === wantDoc)) {
-    try {
-      const v = await api.documentView(wantDoc);
-      if (v && v.read_only) DOCS.unshift({ document_id: wantDoc, n_records: (v.records || []).filter((r) => !r.screened_empty).length,
-                                           filename: `${v.filename || (v.paper && v.paper.title) || "document"} · run ${(v.pass_index ?? 0) + 1}`,
-                                           title: v.paper && v.paper.title, screened: false });
-    } catch { /* not ours or gone: the list's first document opens */ }
   }
   DOCID = (wantDoc && DOCS.some((d) => d.document_id === wantDoc)) ? wantDoc : DOCS[0].document_id;
   renderDocTabs();
@@ -802,7 +819,7 @@ function renderDocTabs() {
   // Add-papers entry point: from a dataset's review, jump back to the extract page in
   // add-papers mode (drag-drop first, this dataset's recipe reused) to add more.
   const importOnly = PROJECT_MODE === "import" || !!(DATA && DATA.spec && DATA.spec.meta && DATA.spec.meta.mode === "import");
-  const addBtn = PROJECT && !PROJECT_MEMBERS ? addPapersMenu(PROJECT, importOnly, "doctab doctab-add") : "";   // a workflow dataset gets its papers through a run
+  const addBtn = PROJECT && !PROJECT_MEMBERS && !VISITOR ? addPapersMenu(PROJECT, importOnly, "doctab doctab-add") : "";   // a workflow dataset gets its papers through a run
   const docTabs = DOCS.map((d) => {
     const nm = d.filename || d.title || "untitled";
     const shade = docShade(d);
@@ -1047,10 +1064,12 @@ async function load(docId) {
   if (!TRIAGE_FROM_URL && !stored && VM.triage === "checks_first" && (DATA.findings || []).length) TRIAGE = "checks";
   if (TRIAGE === "checks" && !(DATA.findings || []).length) TRIAGE = "low_conf";   // nothing found here: the next best order
   renderPages($("#pages"), DATA.pages, JOINT ? [...DATA.evidence, ...JOINT.data.evidence] : DATA.evidence, { first: openingPage(), ready: pre && pre.imgs });
+  if (DATA.public_view) mountOwnPdf(docId);                // no pages of ours to show: the reader can bring the paper's PDF
   resetPdfSearch();
   paintMarks(DATA.highlights || []);
   renderPanel();
   if (FOCUS_REC) { REFOCUS = FOCUS_REC; focusRecord(FOCUS_REC); FOCUS_REC = null; }   // one-shot deep-link focus
+  if (DATA.public_view) { PAPER = null; renderDocBar(); renderDocTabs(); return; }    // the paper's other documents, its chain and its cross-links are its owner's
   await loadPaperDocs(docId);
   if (DOCID !== docId) return;
   if (chainSpec()) loadChainAux(docId);
@@ -1599,6 +1618,47 @@ function renderRecordCard(panel, rec) {
   panel.appendChild(card);
 }
 
+// ── a public dataset's paper, for a reader who brings its PDF ─────────────────────────────────
+// Metalens shows no page of a paper to the public. A reader who has the PDF adds it here: the
+// server makes a copy of the paper's published records for them alone, with the pages rendered
+// and every quotation located (POST /api/documents/{id}/with-pdf), and the screen opens it.
+function mountOwnPdf(docId) {
+  const pane = $("#pages"); if (!pane) return;
+  const paper = DATA.paper || {};
+  const doi = paper.doi ? String(paper.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "") : "";
+  pane.innerHTML = `<div class="ownpdf" id="ownpdf">
+      <h3>See the source in the paper</h3>
+      <p>Each value on the right comes with the passage it was read from. Metalens does not publish the papers themselves, so there are no pages to show here.</p>
+      <p><b>Have this paper’s PDF?</b> Add it and the pages open here, with every quoted passage highlighted where it stands.</p>
+      ${paper.title ? `<p class="ownpdf-paper">${esc(paper.title)}${doi ? ` · <a href="https://doi.org/${esc(doi)}" target="_blank" rel="noopener">doi.org/${esc(doi)} ↗</a>` : ""}</p>` : ""}
+      <label class="btn btn-primary ownpdf-pick"><input type="file" id="ownpdf-file" accept="application/pdf,.pdf" hidden/>Choose the PDF</label>
+      <span class="muted ownpdf-or">or drop it here</span>
+      <p class="muted" id="ownpdf-msg"></p>
+      <p class="muted ownpdf-fine">The PDF is used for your own view only: it is not added to the dataset and nobody else sees it${ACCOUNT ? "" : `. Logged out, it is deleted after you leave (see the <a href="/faq">FAQ</a>)`}. You can look, not edit.</p>
+    </div>`;
+  const box = $("#ownpdf"), msg = $("#ownpdf-msg"), input = $("#ownpdf-file");
+  const send = async (file) => {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { msg.textContent = "That file is not a PDF."; return; }
+    box.classList.add("busy"); input.disabled = true;
+    msg.textContent = "Reading the PDF and finding the quoted passages in it… a long paper takes up to a minute.";
+    try {
+      const fd = new FormData(); fd.append("pdf", file, file.name);
+      const r = await api.documentWithPdf(docId, fd);
+      const made = r.queued ? await api.waitJob(r.job_id, { every: 1500, tries: 400 }) : r;
+      if (!made || !made.document_id) throw new Error("no document came back");
+      location.href = `/workspace?doc=${encodeURIComponent(made.document_id)}`;
+    } catch (e) {
+      box.classList.remove("busy"); input.disabled = false; input.value = "";
+      msg.textContent = `That did not work: ${e.message}`;
+    }
+  };
+  input.onchange = () => send(input.files[0]);
+  box.ondragover = (e) => { e.preventDefault(); box.classList.add("over"); };
+  box.ondragleave = () => box.classList.remove("over");
+  box.ondrop = (e) => { e.preventDefault(); box.classList.remove("over"); if (!box.classList.contains("busy")) send(e.dataTransfer.files[0]); };
+}
+
 // ── coders (paperlens/coders.py): a coder's own coding; the owner's view of every coding ──
 // Who is coding: a coder is told whose coding the screen holds; the owner picks one coder's
 // coding to look at (read-only) or the record as stored.
@@ -1617,6 +1677,14 @@ function codingChips(rec) {
 }
 function roBanner() {
   if (!RO) return "";
+  if (DATA.public_view) {
+    return `<div class="ro-banner">A paper of the public dataset <a href="/dataset?id=${encodeURIComponent(DATA.public_view.dataset_id)}">${esc(DATA.public_view.dataset_title || "this dataset")} ↗</a> — read-only. Its owner and coders review and edit it.</div>`;
+  }
+  if (DATA.view_of) {
+    const n = (DATA.evidence || []).length, found = (DATA.evidence || []).filter((e) => (e.rect || []).length).length;
+    return `<div class="ro-banner">Your own view of this paper, with the PDF you added — read-only. ${found} of ${n} quoted passage${n === 1 ? "" : "s"} found in it.`
+      + (DATA.view_of.dataset_id ? ` <a href="/dataset?id=${encodeURIComponent(DATA.view_of.dataset_id)}">${esc(DATA.view_of.dataset_title || "the dataset")} ↗</a>` : "") + `</div>`;
+  }
   if (DATA.coding && DATA.coding.read_only) {
     const u = new URL(location.href); u.searchParams.delete("coder");
     return `<div class="ro-banner">${esc(DATA.coding.label)}'s coding — read-only. <a href="${esc(u.pathname + u.search)}">the record as stored ↗</a></div>`;
