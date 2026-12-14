@@ -1365,6 +1365,10 @@
       "in": 0.0,
       "out": 0.0
     },
+    "gpt-6.3-astra": {
+      "in": 8.0,
+      "out": 40.0
+    },
     "gpt-6.2-astra": {
       "in": 8.0,
       "out": 40.0
@@ -1404,6 +1408,18 @@
     "gemini-4-live": {
       "in": 0.75,
       "out": 4.5
+    },
+    "gemini-nano-banana-3": {
+      "in": 1.5,
+      "out": 7.5
+    },
+    "gemini-transcribe-1": {
+      "in": 1.25,
+      "out": 7.5
+    },
+    "gemini-transcribe-live-1": {
+      "in": 2.5,
+      "out": 15.0
     },
     "gemini-2.0-flash-exp-image-generation": {
       "in": 0.0,
@@ -1662,5 +1678,5 @@
       "out": 10.0
     }
   },
-  "generated_at": "2026-12-07T06:42:19Z"
+  "generated_at": "2026-12-14T06:50:00Z"
 }
