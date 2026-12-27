@@ -118,6 +118,9 @@
     import { mountChrome } from "/static/chrome.js";
     import { api } from "/static/api.js";
     mountChrome();
+    // a link to one answer (/faq#run-locally) opens it
+    const target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (target && target.tagName === "DETAILS") target.open = true;
     api.me().then((me) => {
       if (me && me.email) return;
       const box = document.getElementById("forget-box"); box.hidden = false;

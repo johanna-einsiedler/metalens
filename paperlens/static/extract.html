@@ -37,20 +37,20 @@
       <!-- right: the steps -->
       <main>
         <h2 style="margin:0 0 4px">Turn a paper into data</h2>
-        <div style="height:14px"></div>
+        <p class="muted" style="margin:0 0 14px;font-size:13.5px">Already extracted elsewhere? <a href="/import">Import your results</a> to check them here.</p>
 
         <div id="acc">
           <!-- 1 · Choose a task -->
           <section class="acc-step open" data-step="1">
             <div class="acc-head"><span class="acc-num">1</span><span class="acc-title">Choose a task</span><span class="acc-sum"></span><span class="acc-chev">▾</span></div>
             <div class="acc-body">
-              <!-- two ways in: a template (a tested method, ready to run) or a prompt of one's own. MASEMiner shows the
+              <!-- two ways in: a template (a ready-made method) or a prompt of one's own. MASEMiner shows the
                    first card only, under its own name (base.css: .brand-maseminer .task-card, .mm-only) -->
               <div class="task-grid">
                 <div class="task-card" data-task="workflow">
                   <div class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div>
                   <div class="tt"><span class="ml-only">Choose a template</span><span class="mm-only">Use a pre-built method</span></div>
-                  <div class="td"><span class="ml-only">A tested extraction method, ready to run: there is no prompt to write.</span><span class="mm-only">Tailored prompts for specific research methods (MASEMiner) — skip the prompt-design step.</span></div>
+                  <div class="td"><span class="ml-only">A ready-made extraction method: there is no prompt to write. Its page says how it was tested.</span><span class="mm-only">Tailored prompts for specific research methods (MASEMiner) — skip the prompt-design step.</span></div>
                   <div class="task-examples ml-only" id="template-examples" hidden></div>
                 </div>
                 <div class="task-card" data-task="extract">

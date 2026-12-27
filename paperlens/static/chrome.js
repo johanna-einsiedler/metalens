@@ -14,8 +14,8 @@ let brandPromise = null;
 
 const FALLBACK = {
   id: "metalens", title: "Metalens", logo: "/static/logo.svg", credit_label: "Metalens credits",
-  nav_shared: [{ href: "/dashboards", label: "Dashboards" }, { href: "/catalog", label: "Data Catalogue" }, { href: "/workflows", label: "Workflows" }],
-  nav_personal: [{ href: "/extract", label: "Process papers" }, { href: "/import", label: "Import" }, { href: "/workspace", label: "Data review" }],
+  nav_shared: [{ href: "/methods", label: "Methods" }, { href: "/catalog", label: "Datasets" }],
+  nav_personal: [{ href: "/extract", label: "Extract papers" }],
   links: {}, tokens: {},
 };
 
@@ -41,7 +41,9 @@ function cachedBrand() {
 }
 
 function paint(header, b) {
-  const nav = (items, cls) => `<nav class="${cls}">${(items || []).map((n) => `<a href="${esc(n.href)}">${esc(n.label)}</a>`).join("")}</nav>`;
+  // a product with one personal entry (Metalens: "Extract papers") shows it as the header's button
+  const cta = (b.nav_personal || []).length === 1;
+  const nav = (items, cls) => `<nav class="${cls}">${(items || []).map((n) => `<a href="${esc(n.href)}"${cta && cls === "nav-personal" ? ' class="btn btn-primary btn-sm nav-cta"' : ""}>${esc(n.label)}</a>`).join("")}</nav>`;
   header.innerHTML = `<a class="brand" href="/"><img src="${esc(b.logo)}" class="brand-logo" alt=""/>${esc(b.title)}</a>`
     + nav(b.nav_shared, "nav-shared") + `<span class="spacer"></span>` + nav(b.nav_personal, "nav-personal")
     + `<span id="account" class="account"></span>`;

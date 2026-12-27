@@ -439,8 +439,8 @@ function selectTask(t, card) {
       || (isMasemPreset(s.base_preset_id) && isMasemPreset(base.preset_id)));
     $("#taskdetail").innerHTML =
       `<div class="muted" style="font-size:13px;margin:6px 0 8px">${isMaseminer()
-        ? "Pick a pre-built method — a complete, tested prompt that skips the prompt-design step:"
-        : "Pick a template. Each is a complete, tested method: you go straight to the papers."}</div>`
+        ? "Pick a pre-built method — a complete prompt that skips the prompt-design step:"
+        : "Pick a template: you go straight to the papers. Each template's page says whether and how it was tested."}</div>`
       + `<div class="method-grid">` + (items.map((p) =>
           `<button type="button" class="method-card" data-pid="${esc(p.preset_id)}">`
           + `<span class="mc-title">${esc(p.title)}`

@@ -8,6 +8,7 @@
     "description": "Direct-information variant: pairwise effect sizes (with reliability + instrument metadata) per sample, plus coded sample metadata. Use it when papers report the effect sizes themselves — correlation matrices, prose-reported correlations, other bivariate statistics. The sibling indirect-information variant extracts factor loadings and inter-factor correlations instead.",
     "mode": "extraction",
     "hidden": false,
+    "tested": "Held-out test on 10 papers: all 34 effect sizes found and none wrong; 15 extra ones returned.",
     "authors": [
       {"family": "Schroeders", "given": "Ulrich", "orcid": "0000-0002-5225-1122", "affiliation": "University of Kassel"},
       {"family": "Gnambs", "given": "Timo", "orcid": "0000-0002-6984-1276", "affiliation": "Leibniz Institute for Educational Trajectories (LIfBi), Bamberg"},

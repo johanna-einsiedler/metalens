@@ -251,6 +251,7 @@ def inventory(conn: psycopg.Connection, brand: brands.Brand | None = None) -> li
                     "workflows": part_of.get(pid, []),            # the listed workflows this preset is a part of
                     "runs": workflow_cards.runs_of(spec),          # a preset a workflow makes here: its steps and calls per paper
                     "mode": meta.get("mode"), "hidden": bool(meta.get("hidden")), "brands": list(meta.get("brands") or []),
+                    "tested": meta.get("tested") or None,          # one sentence on its test; None = not yet tested
                     "authors": list(meta.get("authors") or []), "keywords": list(meta.get("keywords") or []), "license": meta.get("license"),
                     "schema_id": ps.schema_id(spec), "entries_label": (spec.get("entries") or {}).get("label"),
                     "tile_url": tile_url(pid), **_release_summary(conn, pid, spec),
@@ -291,6 +292,7 @@ def card(conn: psycopg.Connection, preset_id: str, *, viewer_is_admin: bool = Fa
         d["n_dashboards"] = n_dash.get(d["id"], 0)
     out = {"id": pid, "title": meta.get("title"), "tagline": meta.get("tagline"), "description": meta.get("description"),
            "mode": meta.get("mode"), "hidden": bool(meta.get("hidden")), "brands": list(meta.get("brands") or []),
+           "tested": meta.get("tested") or None,
            "authors": cm["authors"], "keywords": cm["keywords"], "license": cm["license"], "related": cm["related"],
            "card_md": cm["text"], "fields_doc": ps.field_docs(spec), "output_schema": ps.derive_output_schema(spec),
            "prompt": ps.render_prompt(spec) if meta.get("mode") != "import" else None,

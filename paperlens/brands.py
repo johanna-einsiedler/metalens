@@ -64,8 +64,11 @@ METALENS = Brand(
     tagline="AI-assisted data extraction from research papers, with human review.",
     logo="/static/logo.svg", landing="landing.html",
     credit_label="Metalens credits",
-    nav_shared=(("/dashboards", "Dashboards"), ("/catalog", "Data Catalogue"), ("/workflows", "Workflows")),   # the presets are a section of the Workflows page
-    nav_personal=(("/extract", "Process papers"), ("/import", "Import"), ("/workspace", "Data review")),
+    # Two things to read and one thing to do. Dashboards are reached from Datasets, importing
+    # from the extract page, the review screen from a dataset's paper. A single personal entry
+    # is drawn as the header's button (static/chrome.js).
+    nav_shared=(("/methods", "Methods"), ("/catalog", "Datasets")),
+    nav_personal=(("/extract", "Extract papers"),),
     links={"source": "https://github.com/johanna-einsiedler/metalens"},
 )
 
@@ -76,7 +79,7 @@ MASEMINER = Brand(
     logo="/static/maseminer-mark.svg", landing="maseminer.html",
     default_preset="masem-direct",
     credit_label="MASEMiner credits",
-    nav_shared=(("/presets", "Presets"),),          # the two MASEMiner cards: how they extract, how they were validated
+    nav_shared=(("/methods", "Methods"),),          # the two MASEMiner cards: how they extract, how they were validated
     nav_personal=(("/extract", "Extract"), ("/import", "Import"), ("/workspace", "Review")),
     links={"source": "https://github.com/johanna-einsiedler/metalens",
            "run_locally": "https://github.com/johanna-einsiedler/metalens#run-maseminer-locally",

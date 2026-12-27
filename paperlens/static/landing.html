@@ -11,56 +11,86 @@
   <header class="topbar" data-chrome></header>
 
   <div class="wrap">
+    <!-- one promise, the action, and the two things that lower the cost of trying it -->
     <section class="hero-c">
-      <div class="eyebrow">Open, verifiable research data</div>
-      <h1>Turn research findings into structured data.</h1>
-      <p class="lede">Turn any paper into structured data. Extract, label, or summarise, verify each
-        value against its highlighted source, and build live dashboards that recompute as new papers arrive.</p>
+      <div class="eyebrow">Open-source research software</div>
+      <h1>Extract data from research papers, and check every value against its source.</h1>
+      <p class="lede">A model reads your PDFs and fills in the table. Each value comes with the passage it was read
+        from, highlighted on the page, so a person can confirm or correct it before it is used.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="/extract">Turn a paper into data</a>
-        <a class="btn btn-ghost" href="/projects" title="open one of your datasets and choose “Build a dashboard”">Build a dashboard</a>
+        <a class="btn btn-primary" href="/extract">Extract a paper</a>
+        <a class="btn btn-ghost" href="/catalog" id="home-example">See a checked dataset</a>
       </div>
+      <p class="hero-note">A first paper needs no account. To keep papers on your own computer,
+        <a href="/faq#run-locally">run Metalens locally</a>.</p>
     </section>
 
-    <!-- Capture (extract · label · summarise) → Verify → Visualize → Update continuously -->
+    <!-- the whole product in four steps, named after what the visitor does -->
     <div class="pipeline">
       <div class="pstep">
-        <div class="picon">⌖</div>
-        <div class="pname">Capture</div>
-        <div class="pdesc">Turn any PDF into structured data — every value tied to its evidence span.</div>
-        <div class="pmodes"><span class="pmode">Extract</span><span class="pmode">Label</span><span class="pmode">Summarise</span></div>
+        <div class="picon">1</div>
+        <div class="pname">Choose a method</div>
+        <div class="pdesc">A <a href="/methods">ready-made method</a> for your kind of data, or your own fields and prompt.</div>
       </div>
       <div class="parrow">→</div>
       <div class="pstep">
-        <div class="picon">✓</div>
-        <div class="pname">Verify</div>
-        <div class="pdesc">Check every value against its highlighted source; track who verified what.</div>
+        <div class="picon">2</div>
+        <div class="pname">Add your papers</div>
+        <div class="pdesc">PDFs go to the model you choose: OpenAI, Google, Anthropic, Mistral, DeepSeek or one of your own.</div>
       </div>
       <div class="parrow">→</div>
       <div class="pstep">
-        <div class="picon">▤</div>
-        <div class="pname">Visualize</div>
-        <div class="pdesc">Turn records into live dashboards.</div>
+        <div class="picon">3</div>
+        <div class="pname">Check each value</div>
+        <div class="pdesc">Every value sits beside its highlighted passage. Verify, correct or flag it; each change is recorded.</div>
       </div>
       <div class="parrow">→</div>
       <div class="pstep">
-        <div class="picon">↻</div>
-        <div class="pname">Stay current</div>
-        <div class="pdesc">As new papers are added, your dashboards keep pace with the latest scientific knowledge.</div>
+        <div class="picon">4</div>
+        <div class="pname">Keep the dataset</div>
+        <div class="pdesc">Export CSV or JSON, or publish a versioned release that others can cite and build dashboards on.</div>
       </div>
     </div>
 
-    <!-- The explainer video from the previous site: how a paper becomes verified data. Muted
-         autoplay is what browsers allow without a click; the controls let a visitor unmute. -->
-    <section class="explainer" aria-labelledby="explainer-cap">
-      <video class="explainer-video" autoplay muted loop playsinline controls preload="metadata"
-             aria-label="Metalens explainer video">
-        <source src="/static/info_video_metalens.mp4" type="video/mp4"/>
-      </video>
-      <p class="explainer-cap" id="explainer-cap">How it works: a paper goes in, every value comes out tied to its source, you verify, the dashboard follows.</p>
+    <!-- what the tests found, with their limits; the detail is on /validation -->
+    <section class="home-sec" aria-labelledby="home-tested">
+      <h2 id="home-tested">How well it works</h2>
+      <p class="home-lede">Results on papers the method was not developed on, before any human correction.</p>
+      <div class="statband home-stats">
+        <div class="stat"><div class="num">34 of 34</div><div class="lbl">effect sizes found in ten held-out papers, none with a wrong value. The model also returned 15 that were not asked for.</div></div>
+        <div class="stat"><div class="num">299 of 324</div><div class="lbl">factor loadings right in ten held-out papers. 18 were missed and 7 were wrong.</div></div>
+        <div class="stat"><div class="num">42% less time</div><div class="lbl">for coders who reviewed the extraction instead of coding by hand, at comparable accuracy.</div></div>
+      </div>
+      <p class="home-note">Small samples, one model, and a study run by the tool's authors (a preprint, not peer-reviewed).
+        <a href="/validation">All results and their limits</a>.</p>
+    </section>
+
+    <section class="home-sec home-cols">
+      <div>
+        <h3>Published datasets</h3>
+        <p>Datasets made with Metalens are public with their evidence: open one and read each value beside the passage
+          it came from. A badge says how much of it a person has checked.</p>
+        <p><a href="/catalog">Browse the datasets</a> · <a href="/dashboards">Dashboards built on them</a></p>
+      </div>
+      <div>
+        <h3>Open, and yours to run</h3>
+        <p>MIT-licensed. Runs on your own computer with one command, with no account, and with a local model nothing
+          leaves the machine. Every export records the version, the method and the model that produced it.</p>
+        <p><a href="/faq#run-locally">Run it locally</a> · <a href="/about">About</a> · <a href="/maseminer">MASEMiner, for meta-analytic SEM</a></p>
+      </div>
     </section>
   </div>
 
-  <script type="module">import { mountChrome } from "/static/chrome.js"; mountChrome();</script>
+  <script type="module">
+    import { mountChrome } from "/static/chrome.js";
+    import { api } from "/static/api.js";
+    mountChrome();
+    // "See a checked dataset" opens a real one when the catalogue has a fully reviewed dataset;
+    // otherwise it stays a link to the catalogue.
+    api.datasetsPublic().then((pub) => {
+      const d = (pub.datasets || []).find((x) => x.credibility && x.credibility.tier === "human_verified");
+      if (d) document.getElementById("home-example").href = `/dataset?id=${encodeURIComponent(d.id)}`;
+    }).catch(() => {});
+  </script>
 </body>
 </html>

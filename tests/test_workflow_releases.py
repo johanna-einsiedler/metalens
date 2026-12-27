@@ -241,7 +241,7 @@ def test_api_workflow_cards_releases_and_bundle(monkeypatch) -> None:
     assert "se_dangling_ref" in by["numbers"]["check_info"]["codes"] and by["contract"]["check"] == "schema"
     assert card["releases"] == [] and "(version" not in card["cite_as"] and card["verification"]["n_datasets"] >= 1
     assert any(d["id"] == ds for d in card["datasets"]) and "`tables`" in card["steps_md"]
-    assert c.get("/workflows").status_code == 200 and "wf-tiles" in c.get("/workflows").text
+    assert c.get("/workflows").status_code == 200 and "method-tiles" in c.get("/workflows").text   # the old address lands on Methods
     assert c.get(f"/workflow?id={WID}").status_code == 200 and "wc-body" in c.get(f"/workflow?id={WID}").text
     # releases are a moderator's act
     mine = {"X-Session-Id": sess}

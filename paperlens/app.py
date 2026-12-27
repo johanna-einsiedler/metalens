@@ -294,10 +294,19 @@ def derived_page() -> FileResponse:
     return _page("derived.html")
 
 
+@app.get("/methods")
+def methods_page() -> FileResponse:
+    """Public: the methods — one card per documented preset: what it extracts, how it was
+    tested, how to cite it. The one inventory of both products."""
+    return _page("methods.html")
+
+
 @app.get("/workflows")
-def workflows_page() -> FileResponse:
-    """The workflow inventory: one card per curated workflow."""
-    return _page("workflows.html")
+@app.get("/presets")
+def old_inventories() -> RedirectResponse:
+    """The Workflows and Presets inventories became the Methods page; links and citations to
+    the old addresses land there."""
+    return RedirectResponse("/methods", status_code=307)
 
 
 @app.get("/workflow")
@@ -310,17 +319,6 @@ def workflow_page() -> FileResponse:
 def workflow_editor_page() -> FileResponse:
     """The editor: a new workflow, one of the user's own (?id=), or a bundled one to copy."""
     return _page("workflow_editor.html")
-
-
-@app.get("/presets")
-def presets_page(b: brands.Brand = Depends(brand)):
-    """Public: the preset inventory — one card per curated preset (what it extracts, how it was
-    verified, how to cite it, what was built with it). A product whose menu has no Presets entry
-    (Metalens) shows the inventory as a section of its Workflows page: the old address leads there."""
-    hrefs = {h for h, _ in b.nav_shared}
-    if "/presets" not in hrefs and "/workflows" in hrefs:
-        return RedirectResponse("/workflows#presets", status_code=307)
-    return _page("presets.html")
 
 
 @app.get("/preset")
@@ -342,6 +340,12 @@ def dashboard_page() -> FileResponse:
     """A dashboard over a dataset's analysis table: D3 blocks whose every mark traces back to
     its paper, extraction, verification status and evidence quote."""
     return _page("dashboard.html")
+
+
+@app.get("/validation")
+def validation_page() -> FileResponse:
+    """Public: the test results of the documented methods on one page, with their limits."""
+    return _page("validation.html")
 
 
 @app.get("/about")

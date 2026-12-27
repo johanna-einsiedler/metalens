@@ -862,7 +862,7 @@ a preset's own `display.review` keeps working as its implicit template, without 
 
 ## Versions and citation
 
-A workflow with a card (`card.file`) is curated: it is listed on `/workflows`, has a card page
+A workflow with a card (`card.file`) is curated: it has a card page
 (`/workflow?id=`), and moderators cut numbered releases of it (`POST /api/workflows/{id}/releases`,
 the "Release" form on the card). A release freezes the whole document — card and any derive
 prompt inlined — next to its contract and, per extract step, the preset release whose contract the
@@ -872,18 +872,18 @@ the presets' concept DOIs, `isSourceOf` to the dataset releases built with it). 
 `CITATION.cff`, `README.md`. A run records the release number whose document it matched exactly
 (`workflow_run.workflow_release`); the citation on the card names the concept DOI, else the page.
 
-A workflow leaves the page in its file: `meta.hidden: true` takes it off `/workflows` and out of
+A workflow leaves the page in its file: `meta.hidden: true` takes it out of
 the pickers (New project, a dataset's "Add to a workflow"). Its id, its contract (the flag is not
 part of it) and its card page stay, a project declared on it runs on, and `POST /api/projects`
-still makes one by id. Four are listed: `genai-work-chain`, `masem`, `masem-indirect` and
-`econ-chain`. Taken down: `genai-work` (the chain replaced it), `econ` (the upload route of the
+still makes one by id. Three are listed: `masem`, `masem-indirect` and `econ-chain`. Parked
+(`meta.brands: ["parked"]`, on no product's lists, loaded by id, back with `"metalens"` in the
+list): the GenAI-at-work ones, `genai-work-chain` among them. Taken down: `genai-work` (the chain replaced it), `econ` (the upload route of the
 economics workflow; `econ-chain` reads the papers itself) and the single-dataset economics ones
 (`econ-regressions`, `econ-claims`). `tests/test_workflow_spec.py` holds the list.
 
-A tile on `/workflows` shows the workflow's picture, its name and one sentence (`meta.tagline`);
-the steps and the review policy are on its own page. The picture is
-`static/tiles/workflows/<id>.png`, drawn by `scripts/workflow_tiles.py` in the look of the preset
-pictures (a workflow without one gets a placeholder). Every kind of step has one small icon
+Workflows have no list page of their own (see below): a workflow's page is reached from the
+method it makes. The picture `static/tiles/workflows/<id>.png`, drawn by
+`scripts/workflow_tiles.py`, is kept for the pickers. Every kind of step has one small icon
 (`static/step_icons.js`), used by the diagram, the step panels and the task tiles.
 
 On the workflow's page a click on a step of the diagram explains it underneath
@@ -899,13 +899,16 @@ not read shows none either. The page has no generated list of steps any more. It
 has one line per check step; a click opens the check's description and, as bullet points, what it
 looks at. A check step's panel has the same list ("What it checks").
 
-The curated presets have no menu entry of their own on Metalens: they are the *Extraction
-Presets* section of `/workflows`, and `/presets` leads there. MASEMiner, whose menu has no
-Workflows entry, keeps its Presets page. A preset is one part of a workflow, and the pages say
-so: the section's text, a line on every tile ("Part of the workflow …") and one under the title
-of a preset's own page name the listed workflows that run the preset, each a link
-(`workflow_cards.by_preset`, `workflows` on a preset card: the workflows whose extract or compute
-steps pin the preset; a hidden workflow is not named). The lines are Metalens-only (`ml-only`).
+The public list is one page, **Methods** (`/methods`, `static/methods.js`), on both products:
+one tile per curated preset (a preset with a card), with what it reads, whether it runs on PDFs
+or takes results made elsewhere, and one sentence on how it was tested (`meta.tested`; without
+it the tile says "Not yet tested"). `/presets` and `/workflows`, the two pages it replaces,
+redirect there. A method's own page (`/preset?id=`) links to the workflow that makes it ("The
+whole process step by step": `workflow_cards.by_preset`, `workflows` on a preset card: the
+listed workflows whose extract or compute steps pin the preset; a hidden or parked workflow is
+not named). The test results of all methods are on `/validation` (`static/validation.html`,
+written by hand from the cards: update both together). A user's own workflows are listed in
+their workspace (`/projects`), which is also where the workflow editor returns to.
 
 The economics files — `econ*.json` with their cards, and the presets `econ-regression-tables`,
 `register-claims` and `register-tables` — are rendered from the Robustness-at-Scale project's

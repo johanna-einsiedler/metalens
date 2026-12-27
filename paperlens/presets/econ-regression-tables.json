@@ -8,6 +8,7 @@
     "description": "One entry per regression column (a (panel, column) pair when a table has panels): outcome, target regressor(s) with the reason they are focal, the full specification (controls itemised, fixed effects, instruments, weights, clustering, sample restrictions stated operationally) and every printed cell with its row type and its coefficient link. Written for the Robustness at Scale study (384 OLS articles from 17 economics journals, 2005–2025). The records are produced OUTSIDE Metalens by an agent pipeline that reads each article and writes one file per table; this preset is the schema they are imported into, not the recipe that made them. One group of fields is not transcribed from the article: whether a column is a headline result (a main estimate of a stated claim links to it), written by the workflow's headline step from the claims of the same paper.",
     "mode": "import",
     "hidden": false,
+    "tested": "384 articles read twice: 95.7% of numeric cells agree between the two runs.",
     "brands": [
       "metalens"
     ],

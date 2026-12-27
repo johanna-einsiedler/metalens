@@ -1,4 +1,4 @@
-// Data Catalogue: the published datasets, one card each, with a search over their title,
+// Datasets (the data catalogue): the published datasets, one card each, with a search over their title,
 // description and recipe, and the "is this paper included?" check. Records are read inside a
 // dataset (its page), not here.
 import { api } from "/static/api.js";
@@ -9,6 +9,11 @@ const app = document.getElementById("app");
 async function render() {
   const q = new URLSearchParams(location.search).get("q") || "";
   app.innerHTML = `
+    <div class="ds-head" style="align-items:flex-start">
+      <div><h2 style="margin:.2em 0 4px">Datasets</h2>
+        <p class="muted" style="margin:0 0 12px;max-width:760px">Published datasets, each with the evidence behind its values. The badge says how much of a dataset a person has checked.</p></div>
+      <span class="ws-btns"><a class="btn btn-ghost btn-sm" href="/dashboards">Dashboards on these datasets</a></span>
+    </div>
     <div class="searchbar">
       <input id="q" type="search" placeholder="Search datasets…" value="${esc(q)}"/>
     </div>
@@ -58,8 +63,7 @@ function metaLine(d) {
 
 function renderDatasets(pub) {
   const main = document.getElementById("main");
-  main.innerHTML = `<div class="section-h">Datasets <span class="muted">(${(pub.datasets || []).length})</span></div>`
-    + ((pub.datasets || []).map((d) => `
+  main.innerHTML = ((pub.datasets || []).map((d) => `
       <div class="dataset-card" data-href="/dataset?id=${esc(d.id)}" role="link" tabindex="0">
         <div><div class="ptitle">${esc(d.title || d.slug)}</div>
           ${d.description ? `<div class="ds-desc">${esc(d.description)}</div>` : ""}

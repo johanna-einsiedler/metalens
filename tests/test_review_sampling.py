@@ -107,4 +107,4 @@ def test_badge_labels_tell_how_the_figures_came_about() -> None:
     b = records._badge_from_counts(412, 40, 38)
     assert b["label"] == "10% audited · 95% agree" and "not a random sample" in b["label_long"]
     b = records._badge_from_counts(30, 30, 29)
-    assert b["tier"] == "human_verified" and b["label"] == "Human-verified · 97% agree" and "Every record" in b["label_long"]
+    assert b["tier"] == "human_verified" and b["label"] == "Human-verified · 1 of 30 corrected" and "Every record" in b["label_long"]

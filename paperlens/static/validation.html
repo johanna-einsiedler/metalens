@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>How well it works</title>
+  <link rel="stylesheet" href="/static/theme.css"/>
+  <link rel="stylesheet" href="/static/base.css"/>
+</head>
+<body>
+  <header class="topbar" data-chrome></header>
+  <!-- The test results of the documented methods on one page. The figures are copied from the
+       methods' own cards (paperlens/presets/<id>.card.md, section "Verification"), which stay the
+       source: when a card's figures change, change them here too. -->
+  <main class="wrap valid">
+    <h1>How well it works</h1>
+    <p class="lede">What the tests of each method found, and what they do not show. A model's extraction is a
+      first draft: these figures say how good the draft was, and how much a reviewer still has to do.</p>
+
+    <div class="box">
+      <b>In short.</b> On papers the methods were not developed on, the model found nearly every target value and
+      rarely returned a wrong number. Its most common fault was returning values that were not asked for, which a
+      reviewer deletes. Reviewing the draft took coders about 42% less time than coding by hand. The samples are
+      small and the tests were run by the tools' authors.
+    </div>
+
+    <h2 id="masem">MASEMiner: correlations and factor loadings</h2>
+    <p>Each method was developed on one published meta-analysis and tested on a second one that was not used
+      while writing the prompt, ten randomly drawn papers each. The reference is the coding of the published
+      meta-analysis, re-checked against the papers. The table gives the held-out sets, before any human review.</p>
+    <table class="valid-t">
+      <thead><tr><th>Target</th><th>Reference values</th><th>Found</th><th>Missed</th><th>Wrong value</th><th>Extra, not asked for</th></tr></thead>
+      <tbody>
+        <tr><td>Effect sizes (correlations, odds ratios)</td><td>34</td><td>34</td><td>0</td><td>0</td><td>15</td></tr>
+        <tr><td>Sample size of each effect size</td><td>28</td><td>28</td><td>0</td><td>0</td><td>2</td></tr>
+        <tr><td>Share of women in the sample</td><td>12</td><td>8</td><td>2</td><td>2</td><td>0</td></tr>
+        <tr><td>Factor loadings</td><td>324</td><td>299</td><td>18</td><td>7</td><td>0</td></tr>
+        <tr><td>Factor correlations</td><td>11</td><td>9</td><td>2</td><td>0</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Extra values.</b> 12 of the 15 surplus effect sizes come from one paper. They are correlations the
+        meta-analysis did not target; a reviewer deletes them, or narrows the method's eligibility rules.</li>
+      <li><b>Where it went wrong.</b> All missed and wrong loadings come from two papers: in one the model read two
+        factors of a three-factor solution, in the other three items went to a neighbouring factor.</li>
+      <li><b>Time.</b> Four student coders either coded the papers by hand or reviewed the extraction. Review took
+        27% to 58% less time per paper, 42% less on average over the four use cases.</li>
+      <li><b>Review does not fix everything.</b> Coders rarely deleted the surplus correlations, and in one use case
+        the reviewed loadings were slightly worse than the model's own (8 wrong on average, against 1, of 980).</li>
+    </ul>
+    <p>Full tables, with the development sets:
+      <a href="/preset?id=masem-direct#verification">direct information</a> ·
+      <a href="/preset?id=masem-indirect#verification">indirect information</a> ·
+      <a href="https://doi.org/10.31234/osf.io/dceqs_v1">preprint</a> (not peer-reviewed).</p>
+
+    <h2 id="econ">Economics: regression tables and claims</h2>
+    <p>These methods take results made by a pipeline outside Metalens. The regression tables were tested on 384 empirical
+      articles from 17 economics journals, the claims on 244 articles, both with Claude Opus 5.</p>
+    <table class="valid-t">
+      <thead><tr><th>Check</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Two independent runs find the same regression tables</td><td>1,096 of 1,111 tables (98.6%)</td></tr>
+        <tr><td>Numeric cells that agree between the two runs</td><td>95.7%</td></tr>
+        <tr><td>Printed values against values from the papers' own replication code</td><td>28 transcription errors found in 12 articles, and corrected</td></tr>
+        <tr><td>Regression tables missed, by a scan of the PDFs' text</td><td>1 found among 68 candidates reviewed by hand</td></tr>
+        <tr><td>Claims: cause–effect pairs stated by both of two runs (244 articles)</td><td>941 of 1,030 (91.4%), the same sign in 97.9% of them</td></tr>
+      </tbody>
+    </table>
+    <p>Agreement between two runs shows that the reading is stable, not that it is right: the claims have not yet
+      been compared with human coding. Details:
+      <a href="/preset?id=econ-regression-tables#verification">regression tables</a> ·
+      <a href="/preset?id=register-claims#verification">claims</a>.</p>
+
+    <h2 id="limits">What these tests do not show</h2>
+    <ul>
+      <li><b>Small samples.</b> The MASEMiner tests cover ten papers per set.</li>
+      <li><b>One model per method.</b> GPT-5.6 for MASEMiner, Claude Opus 5 for economics. Another model may do
+        better or worse.</li>
+      <li><b>Not independent.</b> The authors of the methods ran the tests. The MASEMiner study is a preprint.</li>
+      <li><b>Other methods are untested.</b> A method you build yourself, and any method whose page says
+        “not yet tested”, comes with no figures. Check a sample by hand before relying on it.</li>
+    </ul>
+    <p>A larger test, on the papers of published meta-analyses, is in preparation.</p>
+
+    <h2 id="yours">Checking your own extraction</h2>
+    <p>Every dataset carries its own record: who verified which value, what was corrected, and what the model
+      first returned. A dataset's badge and its audit report are computed from that record, so the share of
+      corrected values is known for your papers, not only for ours.</p>
+  </main>
+  <script type="module">import { mountChrome } from "/static/chrome.js"; mountChrome();</script>
+</body>
+</html>
