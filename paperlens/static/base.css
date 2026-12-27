@@ -229,6 +229,8 @@ details.addmenu { position: relative; display: inline-block; }
   border-radius: var(--radius); box-shadow: var(--shadow-md); padding: 6px; font-size: 13px; }
 .addmenu-pop a { display: block; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; }
 .addmenu-pop a:hover { background: var(--accent-wash); text-decoration: none; }
+.addmenu-end .addmenu-pop { left: auto; right: 0; min-width: 220px; }   /* a menu at the right end of a bar opens leftwards */
+.addmenu-pop #dsdl { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
 .addmenu-pop a .muted { display: block; font-size: 12px; font-weight: 400; }
 
 /* raw JSON view */

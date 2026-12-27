@@ -27,6 +27,10 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - The GenAI-at-work methods and workflows are parked: `meta.brands: ["parked"]` takes them off every list
   while their files, ids and existing datasets keep working. Putting `"metalens"` back lists them again.
 - A user's own workflows are listed in their workspace.
+- Review page: the three download buttons (JSON, CSV, Dataset) are one **Download** menu.
+- Removed files nothing loaded any more: `static/trace.js`, `store.js`, `viewer.{html,css,js}`, `figures.css`,
+  `landing.js`, and the old Presets and Workflows pages with the explainer video (about 9 MB).
+- Start-up and shut-down use FastAPI's lifespan handler (`on_event` is deprecated).
 
 ### "Turn a paper into data" starts with two choices
 
