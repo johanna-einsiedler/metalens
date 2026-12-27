@@ -444,7 +444,7 @@ a.acct:hover { color: var(--accent); }
   color: var(--accent); background: var(--accent-wash); border-radius: 999px; padding: 2px 8px; }
 .parrow { align-self: center; color: var(--accent-3); font-size: 24px; padding: 0 2px; }
 .ploop { text-align: center; color: var(--text-muted); font-size: 13px; margin: 14px 0 0; }
-@media (max-width: 760px) { .parrow { transform: rotate(90deg); } .pstep { max-width: none; } }
+@media (max-width: 760px) { .parrow { display: none; } .pipeline { gap: 12px; } .pstep { flex-basis: 100%; max-width: none; } }
 
 /* home: the note under the buttons, the sections under the four steps */
 .hero-c .hero-note { font-size: 13px; color: var(--text-muted); margin: 16px 0 0; }
@@ -452,9 +452,11 @@ a.acct:hover { color: var(--accent); }
 .home-sec { max-width: 960px; margin: 64px auto 0; }
 .home-sec h2 { font: 600 28px/1.2 var(--font-serif); color: var(--accent-dark); text-align: center; margin: 0 0 6px; }
 .home-lede, .home-note { text-align: center; color: var(--text-muted); font-size: 14px; margin: 0 auto; max-width: 62ch; }
-.home-stats { max-width: none; margin: 22px 0 14px; }
-.home-stats .stat { padding: 22px 20px; }
+/* the three results: separate cards, in the look of the four steps above them */
+.statband.home-stats { max-width: none; margin: 22px 0 14px; border: none; background: none; box-shadow: none; overflow: visible; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.statband.home-stats .stat, .statband.home-stats .stat:last-child { flex: 1 1 220px; max-width: 280px; padding: 22px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
 .home-stats .lbl { font-size: 13px; line-height: 1.5; margin-top: 8px; }
+@media (max-width: 760px) { .statband.home-stats .stat, .statband.home-stats .stat:last-child { flex: none; max-width: none; } }
 .home-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding-bottom: 72px; }
 .home-cols h3 { font-size: 16px; margin: 0 0 6px; color: var(--accent-dark); }
 .home-cols p { font-size: 14px; line-height: 1.6; margin: 0 0 8px; }
@@ -1041,7 +1043,10 @@ textarea.masem-raw { min-height: 360px; resize: vertical; }
 .pc-author { display: inline-block; margin: 0 14px 4px 0; }
 .pc-orcid { font-size: 10px; font-weight: 700; padding: 0 4px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); text-decoration: none; vertical-align: 1px; }
 .pc-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 4px; font-size: 12.5px; }
-.pc-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+/* the title block keeps its width; the buttons sit beside it when they fit and drop under it when they do not */
+.pc .ds-head { flex-wrap: wrap; }
+.pc .ds-head > div:first-child { flex: 1 1 520px; min-width: 0; }
+.pc-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: 0 1 auto; }
 .pc-actions .btn { white-space: nowrap; }
 .pc-toc { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; padding: 8px 0; margin: 10px 0 20px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .pc section { margin: 0 0 30px; }
