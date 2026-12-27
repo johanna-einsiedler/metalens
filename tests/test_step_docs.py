@@ -56,8 +56,9 @@ def test_every_registered_check_lists_what_it_looks_at() -> None:
 
 def test_a_preset_names_the_listed_workflows_it_is_part_of() -> None:
     _skip()
+    assert workflow_cards.by_preset()["genai-work-extraction"] == [{"id": "genai-work-chain", "title": "GenAI at work — Experiments"}]
     part = workflow_cards.by_preset(brands.METALENS)
-    assert part["genai-work-extraction"] == [{"id": "genai-work-chain", "title": "GenAI at work — Experiments"}]
+    assert "genai-work-extraction" not in part                                            # parked: named by its files, listed on no brand
     shown = set(workflow_cards.listed(brands.METALENS))
     assert part and all(w["id"] in shown for ws_ in part.values() for w in ws_)           # a hidden workflow is never named
     assert all(len({w["id"] for w in ws_}) == len(ws_) for ws_ in part.values())           # and none twice, however many of its steps run the preset

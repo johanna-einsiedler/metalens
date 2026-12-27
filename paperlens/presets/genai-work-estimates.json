@@ -9,7 +9,7 @@
     "mode": "import",
     "hidden": false,
     "brands": [
-      "metalens"
+      "parked"
     ],
     "workflow": "genai-work-estimates",
     "part_of": [

@@ -141,7 +141,7 @@ def build(pid: str, whole: dict, authors: list[dict]) -> dict:
         display["locate"] = locate
     return {"format": 2, "id": pid, "version": 1,
             "meta": {"title": part["title"], "tagline": part["tagline"], "description": part["description"], "mode": "import", "hidden": False,
-                     "brands": ["metalens"], "workflow": pid, "part_of": [CHAIN], "authors": copy.deepcopy(authors), "keywords": part["keywords"],
+                     "brands": ["parked"], "workflow": pid, "part_of": [CHAIN], "authors": copy.deepcopy(authors), "keywords": part["keywords"],
                      "license": "CC-BY-4.0"},
             "card": {"file": f"{pid}.card.md"},
             "prompt": {"text": "", "params": {}},

@@ -44,6 +44,12 @@ class Brand:
         return d
 
 
+# A preset or workflow tagged ``"brands": ["parked"]`` is on no product's lists: no brand has
+# this id, so ``shows_preset`` is false everywhere. Its files still load, so datasets and
+# projects made with it keep working and its page opens by its link. The GenAI-at-work chain
+# is parked this way; to bring something back, put "metalens" in its ``meta.brands`` again.
+PARKED = "parked"
+
 _PARENT = "\x00parent"      # a placeholder the serializer swaps for the live public URL
 
 
