@@ -66,7 +66,7 @@ function paintFooter(b) {
   f.className = "sitefoot";
   f.innerHTML = `<nav>${links.map(([h, l]) =>
       `<a href="${esc(h)}"${h.startsWith("http") ? ' target="_blank" rel="noopener"' : ""}>${esc(l)}</a>`).join("")}</nav>`
-    + `<span class="muted">${esc(b.title)} · research software, developed in the open</span>`;
+    + `<span class="muted">${esc(b.title)} · open-source research software</span>`;
   document.body.appendChild(f);
 }
 

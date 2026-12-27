@@ -15,8 +15,8 @@
     <section class="hero-c">
       <div class="eyebrow">Open-source research software</div>
       <h1>Turn research findings into structured data.</h1>
-      <p class="lede">A model reads your PDFs and fills in the table. Each value comes with the passage it was read
-        from, highlighted on the page, so a person can confirm or correct it before it is used.</p>
+      <p class="lede">A model extracts data from a research article. Each value is presented to the user with an
+        evidence passage and highlights in the original PDFs, so it can be validated easily.</p>
       <div class="cta">
         <a class="btn btn-primary" href="/extract">Extract a paper</a>
         <a class="btn btn-ghost" href="/catalog" id="home-example">See a checked dataset</a>
@@ -52,29 +52,26 @@
       </div>
     </div>
 
-    <!-- what the tests found, with their limits; the detail is on /validation -->
+    <!-- three test results; the detail and the limits are on /validation, linked from the Methods page -->
     <section class="home-sec" aria-label="Test results">
-      <p class="home-lede">Results on papers the method was not developed on, before any human correction.</p>
       <div class="statband home-stats">
-        <div class="stat"><div class="num">34 of 34</div><div class="lbl">effect sizes found in ten held-out papers, none with a wrong value. The model also returned 15 that were not asked for.</div></div>
+        <div class="stat"><div class="num">34 of 34</div><div class="lbl">effect sizes found in ten held-out papers</div></div>
         <div class="stat"><div class="num">299 of 324</div><div class="lbl">factor loadings right in ten held-out papers. 18 were missed and 7 were wrong.</div></div>
         <div class="stat"><div class="num">42% less time</div><div class="lbl">for coders who reviewed the extraction instead of coding by hand, at comparable accuracy.</div></div>
       </div>
-      <p class="home-note">Small samples, one model, and a study run by the tool's authors (a preprint, not peer-reviewed).
-        <a href="/validation">All results and their limits</a>.</p>
     </section>
 
     <section class="home-sec home-cols">
       <div>
         <h3>Published datasets</h3>
-        <p>Datasets made with Metalens are public with their evidence: open one and read each value beside the passage
-          it came from. A badge says how much of it a person has checked.</p>
+        <p>Datasets made with Metalens are public. You can open one and read each extracted value beside the
+          text source it came from.</p>
         <p><a href="/catalog">Browse the datasets</a> · <a href="/dashboards">Dashboards built on them</a></p>
       </div>
       <div>
         <h3>Open, and yours to run</h3>
-        <p>MIT-licensed. Runs on your own computer with one command, with no account, and with a local model nothing
-          leaves the machine. Every export records the version, the method and the model that produced it.</p>
+        <p>MIT-licensed. If you prefer, you can run Metalens locally and with a local model, nothing ever leaves your
+          personal computer.</p>
         <p><a href="/faq#run-locally">Run it locally</a> · <a href="/about">About</a> · <a href="/maseminer">MASEMiner, for meta-analytic SEM</a></p>
       </div>
     </section>
