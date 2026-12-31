@@ -18,7 +18,7 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
   method's page puts "How it was tested" second and links to the step-by-step process behind it.
 - **How well it works** (`/validation`): the test results of all methods on one page, with what the tests do
   not show.
-- The home page says what the tool does, shows the four steps and three test results with their limits, and
+- The home page says what the tool does, shows the four steps and three test results, and
   has two buttons: extract a paper, or open a dataset a person has checked. The explainer video is gone.
 - No page calls a method "tested" any more unless its tile says how.
 - A dataset's badge says what was found, not a percentage that reads as accuracy: "Human-verified · 3 of 120
@@ -31,6 +31,14 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 - Removed files nothing loaded any more: `static/trace.js`, `store.js`, `viewer.{html,css,js}`, `figures.css`,
   `landing.js`, and the old Presets and Workflows pages with the explainer video (about 9 MB).
 - Start-up and shut-down use FastAPI's lifespan handler (`on_event` is deprecated).
+
+### MASEMiner says what is sent to the model provider
+
+- The upload step shows a notice, "Data processing": the PDF is converted into images (or its text extracted) and sent
+  to the model provider, through the user's own account or ours, and the provider's data policy applies, with a link
+  to it. It follows the provider, credits or an own key, "Send the paper as text", and the local app.
+- The FAQ says when page images and when text is sent. The self-hosted note no longer says the PDF never leaves
+  the machine for a server elsewhere on the network.
 
 ### "Turn a paper into data" starts with two choices
 

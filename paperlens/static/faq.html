@@ -35,7 +35,7 @@
     <h2 id="pdfs">Your PDFs and extracted data</h2>
     <details open>
       <summary>What leaves my machine when I extract a paper?</summary>
-      <p>The PDF is uploaded to our server, which renders its pages and sends either the page images or the extracted text, together with the prompt, to the model provider you chose. The whole content of the document therefore reaches the provider.</p>
+      <p>The PDF is uploaded to our server, which renders its pages and sends either the page images or the extracted text, together with the prompt, to the model provider you chose. <span class="ml-only">The whole content of the document therefore reaches the provider.</span><span class="mm-only">Page images are the default: the provider receives a picture of each page with everything visible on it, including tables, figures and annotations. Only the extracted text is sent, without images, when you choose a DeepSeek model, or a self-hosted model with "Send the paper as text" ticked. In both cases the first 40 pages are sent and later pages are not. The upload step shows which applies to the model you chose.</span></p>
       <p>If you provided your own API key, this runs through your own provider account under that provider's data policy. If you use Metalens credits via an account, it is our account at Google, and the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a> apply. Provider policies differ and change; check the current one before uploading sensitive material. If nothing may leave your machine, run the software locally with a local model (see below).</p>
     </details>
     <details open>
