@@ -6,12 +6,13 @@ import { esc } from "/static/grammar.js";
 
 export const MAX_PAGES = 40;      // pdf_utils.MAX_PAGES (tests/test_datanote_js.py compares the two)
 
+// the terms behind "current policy", for the provider chosen
 export const POLICIES = {
-  openai: { name: "OpenAI", url: "https://developers.openai.com/api/docs/guides/your-data" },
-  google: { name: "Google (Gemini API)", url: "https://ai.google.dev/gemini-api/terms" },
-  anthropic: { name: "Anthropic", url: "https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention" },
-  deepseek: { name: "DeepSeek", url: "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html" },
-  mistral: { name: "Mistral", url: "https://legal.mistral.ai/terms/privacy-policy" },
+  openai: { url: "https://developers.openai.com/api/docs/guides/your-data" },
+  google: { url: "https://ai.google.dev/gemini-api/terms" },
+  anthropic: { url: "https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention" },
+  deepseek: { url: "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html" },
+  mistral: { url: "https://legal.mistral.ai/terms/privacy-policy" },
 };
 
 // The provider a model name belongs to, as providers.get_provider infers it.
@@ -32,22 +33,23 @@ export function isLoopback(url) {
 // provider: a POLICIES id, or "local" (a server the user names in baseUrl)
 // text: "send as text" is ticked · localMode: the app itself runs on the user's machine
 export function dataNote({ account = "own", provider = "", baseUrl = "", text = false, localMode = false } = {}) {
-  const self = provider === "local", p = POLICIES[provider];
-  const who = self ? "the model server you entered" : p ? p.name : "the model provider";
+  const self = provider === "local", p = POLICIES[provider], service = account === "service";
   const asText = provider === "deepseek" || (self && text);
   const onMachine = self && localMode && isLoopback(baseUrl);
 
-  const upload = localMode ? "MASEMiner reads the PDF on this computer. " : "The PDF is uploaded to our server, which prepares it for the model. ";
-  const sent = asText
-    ? `<b>Sent to ${esc(who)}:</b> the extracted text of the paper (first ${MAX_PAGES} pages), with the prompt. Page images and figures are not sent.`
-    : `<b>Sent to ${esc(who)}:</b> an image of every page (first ${MAX_PAGES} pages), with everything visible on it, including text, tables, figures and any annotations, and the prompt. The PDF file itself is not sent.`;
+  const made = localMode
+    ? (asText ? "The text of the PDF is extracted on this computer" : "The PDF is converted into images on this computer")
+    : (asText ? "The PDF is uploaded to our server, its text is extracted" : "The PDF is uploaded to our server, converted into images");
+  const to = self ? "the model server you entered"
+    : service ? "the model provider via API through our account" : "your chosen model provider via API through your own account";
 
   let policy;
-  if (onMachine) policy = "The server address is on this computer, so the paper is not sent to an outside provider unless that server forwards it.";
-  else if (self) policy = "The data policy of whoever runs that server applies. Check how it stores and uses what it receives before you upload.";
-  else policy = (account === "service" ? `This run uses our account with ${esc(who)}, and that provider’s data policy applies. ` : `This run uses your own account with ${esc(who)}, and that provider’s data policy applies. `)
-    + "Policies differ between providers and account types, including how long content is kept and whether it may be used for training. Check the current policy before you upload"
-    + (p ? `: <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)} data terms</a>.` : ".");
-
-  return `<b class="dn-title">What happens to your paper</b><p>${upload}${sent}</p><p>${policy} <a href="/faq#pdfs" target="_blank">More in the FAQ</a></p>`;
+  if (onMachine) policy = "That server is on this computer, so the paper is not sent to an outside provider unless the server forwards it.";
+  else {
+    const current = p ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">current policy</a>` : "current policy";
+    policy = (self ? "The data policy of whoever runs that server applies. " : "The provider’s data policy applies. ")
+      + "Policies differ between providers and account types, including how long content is kept and whether it may be used for training. "
+      + `Check the ${current} before upload.`;
+  }
+  return `<b class="dn-title">Data processing</b><p>${made} and then sent to ${to}. ${policy}</p>`;
 }
