@@ -8,6 +8,7 @@ import { esc } from "/static/grammar.js";
 import { paintPrompt, editedSegments } from "/static/prompt_colors.js";
 import { saveToWorkspace } from "/static/save.js";
 import { getKey, setKey } from "/static/keys.js";
+import { dataNote, providerOf } from "/static/datanote.js";
 
 const $ = (s) => document.querySelector(s);
 let task = null;          // extract (a prompt of one's own) | workflow (a template) | summarise (the summary template)
@@ -86,7 +87,7 @@ async function init() {
   $("#model").addEventListener("change", applyKeyMode);
   $("#baseurl").oninput = () => { try { localStorage.setItem(LOCAL_URL_KEY, $("#baseurl").value.trim()); } catch { /* */ } applyKeyMode(); };
   $("#model-local").oninput = () => { try { localStorage.setItem(LOCAL_MODEL_KEY, $("#model-local").value.trim()); } catch { /* */ } applyKeyMode(); };
-  $("#local-text").onchange = () => { try { localStorage.setItem(LOCAL_TEXT_KEY, $("#local-text").checked ? "1" : ""); } catch { /* */ } };
+  $("#local-text").onchange = () => { try { localStorage.setItem(LOCAL_TEXT_KEY, $("#local-text").checked ? "1" : ""); } catch { /* */ } renderDataNote(); };
   $("#run").onclick = run;
   // step 3: structured designer (substeps) + freeform toggle
   document.querySelectorAll(".sf-pill").forEach((p) => (p.onclick = () => openSub(+p.dataset.sub)));
@@ -218,8 +219,25 @@ function renderNoPay() {
     const k = $("#apikey"); if (k) { k.scrollIntoView({ block: "center" }); k.focus(); }
   };
 }
+// MASEMiner only: its presets are one model call per paper, which is what the notice describes
+// (a Metalens workflow may run several passes that each send something else).
+function renderDataNote() {
+  const el = $("#data-note"); if (!el) return;
+  el.hidden = !isMaseminer();
+  if (el.hidden) return;
+  const service = USE_CREDITS || USE_TRIAL;
+  let provider = $("#provider").value;
+  if (service) {
+    provider = providerOf(CFG && CFG.model);
+    // credits keep a dataset's own model where the server allows it: unknown here, so no provider is named
+    if (USE_CREDITS && ADD_DATASET && ADD_DATASET.model && providerOf(ADD_DATASET.model) !== provider) provider = "";
+  }
+  el.innerHTML = dataNote({ account: service ? "service" : "own", provider, baseUrl: currentBaseUrl(),
+                            text: $("#local-text").checked, localMode: !!(CFG && CFG.local_mode) });
+}
 function applyKeyMode() {
   renderNoPay();
+  renderDataNote();
   const fields = $("#ownkey-fields"); if (fields) fields.hidden = USE_CREDITS || USE_TRIAL;
   FILE_CAP = anonCap();
   const nameEl = $("#ml-model");
@@ -380,7 +398,7 @@ function fillModels() {
     try { url = localStorage.getItem(LOCAL_URL_KEY) || ""; model = localStorage.getItem(LOCAL_MODEL_KEY) || ""; text = localStorage.getItem(LOCAL_TEXT_KEY) || ""; } catch { /* */ }
     $("#baseurl").value = url; $("#model-local").value = model; $("#local-text").checked = text === "1";
     $("#local-note").innerHTML = (CFG && CFG.local_mode)
-      ? "Any OpenAI-compatible server on this computer or your network: Ollama (http://localhost:11434), LM Studio (http://localhost:1234), vLLM (http://localhost:8000). The PDF never leaves your machine."
+      ? "Any OpenAI-compatible server on this computer or your network: Ollama (http://localhost:11434), LM Studio (http://localhost:1234), vLLM (http://localhost:8000). With a server on this computer, the paper stays on your machine."
       : "The model call is made <b>from our server</b>, so a model on your own computer (localhost) cannot be reached here. "
         + `Use a server with a public address, or <a href="https://github.com/johanna-einsiedler/metalens#run-maseminer-locally" target="_blank" rel="noopener">run MASEMiner locally</a>. <a href="/faq#local-model" target="_blank">Why?</a>`;
   }

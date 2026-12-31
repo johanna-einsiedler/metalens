@@ -503,6 +503,9 @@ a.acct:hover { color: var(--accent); }
 .wf-faq { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); border-radius: 0; text-decoration: none; }
 .wf-faq .wf-num { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
 .wf-faq:hover { color: var(--text); }
+.data-note { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-wash); font-size: 13px; line-height: 1.45; }
+.data-note[hidden] { display: none; }
+.data-note p { margin: 4px 0 0; }
 .legal-ack { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; padding: 10px 12px; border: 1px solid var(--border);
   border-radius: var(--radius-sm); background: var(--surface); font-size: 13px; line-height: 1.45; cursor: pointer; }
 .legal-ack input { margin-top: 3px; flex: none; }

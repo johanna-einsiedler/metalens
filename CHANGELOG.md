@@ -8,6 +8,14 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### MASEMiner says what is sent to the model provider
+
+- The upload step shows a notice for the model chosen: page images or extracted text, the first 40 pages, whose
+  account the run uses, and that the provider's own data policy applies, with a link to it. It changes with the
+  provider, with credits or an own key, with "Send the paper as text", and in the local app.
+- The FAQ says when page images and when text is sent. The self-hosted note no longer says the PDF never leaves
+  the machine for a server elsewhere on the network.
+
 ### "Turn a paper into data" starts with two choices
 
 - The first step shows two cards instead of four: **Choose a template** (a tested method, ready to run; the card
