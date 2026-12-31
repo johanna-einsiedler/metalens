@@ -42,32 +42,40 @@ def test_the_notice_agrees_with_the_server() -> None:
     assert _js(f"{json.dumps(models)}.map(providerOf)") == [providers.get_provider(m) for m in models]
 
 
-def test_page_images_are_the_default_and_the_policy_is_linked() -> None:
+POLICY = ("The provider’s data policy applies. Policies differ between providers and account types, including how long "
+          "content is kept and whether it may be used for training. Check the current policy before upload.")
+
+
+def _text(**kw) -> str:
+    return re.sub(r"<[^>]+>", "", _note(**kw).replace("</b>", ": "))
+
+
+def test_the_notice_reads_the_same_for_every_provider_that_gets_images() -> None:
     for p in ("openai", "google", "anthropic", "mistral"):
-        n = _note(provider=p)
-        assert "an image of every page" in n and "extracted text" not in n
-        assert "your own account" in n and "data policy applies" in n and 'href="https://' in n
+        assert _text(provider=p) == ("Data processing: The PDF is uploaded to our server, converted into images and then sent to "
+                                     "your chosen model provider via API through your own account. " + POLICY)
+        assert re.search(r'<a href="https://[^"]+"[^>]*>current policy</a>', _note(provider=p))
 
 
 def test_text_is_said_only_where_text_is_sent() -> None:
-    assert "the extracted text" in _note(provider="deepseek")
-    assert "the extracted text" in _note(provider="local", baseUrl="https://gpu.example.org", text=True)
-    assert "an image of every page" in _note(provider="local", baseUrl="https://gpu.example.org")
-    assert "an image of every page" in _note(provider="openai", text=True)      # the box is the self-hosted server's only
+    assert "its text is extracted and then sent" in _text(provider="deepseek")
+    assert "its text is extracted" in _text(provider="local", baseUrl="https://gpu.example.org", text=True)
+    assert "converted into images" in _text(provider="local", baseUrl="https://gpu.example.org")
+    assert "converted into images" in _text(provider="openai", text=True)      # the box is the self-hosted server's only
 
 
-def test_credits_run_on_our_account_and_an_unknown_provider_is_not_named() -> None:
-    assert "our account with Google" in _note(account="service", provider="google")
-    assert "the model provider" in _note(account="service", provider="")
+def test_credits_run_on_our_account() -> None:
+    for p in ("google", ""):                                                    # "" = the provider is not known
+        n = _text(account="service", provider=p)
+        assert "the model provider via API through our account" in n and "your own account" not in n and POLICY in n
 
 
 def test_only_a_local_app_with_a_local_server_keeps_the_paper_on_the_machine() -> None:
     here = "not sent to an outside provider"
-    assert here in _note(provider="local", baseUrl="http://localhost:11434", localMode=True)
-    assert here not in _note(provider="local", baseUrl="http://localhost:11434")
-    assert here not in _note(provider="local", baseUrl="http://192.168.1.5:8000", localMode=True)
-    assert "uploaded to our server" in _note(provider="openai")
-    assert "uploaded to our server" not in _note(provider="openai", localMode=True)
+    assert here in _text(provider="local", baseUrl="http://localhost:11434", localMode=True)
+    assert here not in _text(provider="local", baseUrl="http://localhost:11434")
+    assert here not in _text(provider="local", baseUrl="http://192.168.1.5:8000", localMode=True)
+    assert "uploaded to our server" not in _text(provider="openai", localMode=True)
 
 
 def test_the_upload_step_carries_it_on_maseminer() -> None:
