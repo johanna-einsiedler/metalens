@@ -10,9 +10,9 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 
 ### MASEMiner says what is sent to the model provider
 
-- The upload step shows a notice for the model chosen: page images or extracted text, the first 40 pages, whose
-  account the run uses, and that the provider's own data policy applies, with a link to it. It changes with the
-  provider, with credits or an own key, with "Send the paper as text", and in the local app.
+- The upload step shows a notice, "Data processing": the PDF is converted into images (or its text extracted) and sent
+  to the model provider, through the user's own account or ours, and the provider's data policy applies, with a link
+  to it. It follows the provider, credits or an own key, "Send the paper as text", and the local app.
 - The FAQ says when page images and when text is sent. The self-hosted note no longer says the PDF never leaves
   the machine for a server elsewhere on the network.
 
