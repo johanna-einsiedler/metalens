@@ -78,7 +78,14 @@ def test_only_a_local_app_with_a_local_server_keeps_the_paper_on_the_machine() -
     assert "uploaded to our server" not in _text(provider="openai", localMode=True)
 
 
-def test_the_upload_step_carries_it_on_maseminer() -> None:
+def test_the_upload_step_carries_it_on_maseminer_and_for_its_presets() -> None:
     html, js = _read("extract.html"), _read("extract.js")
     assert html.index('id="data-note"') < html.index('id="legal-ok"')            # read before the confirmation
-    assert "el.hidden = !isMaseminer();" in js
+    assert 'el.hidden = !(isMaseminer() || (task === "workflow" && isMasemPreset(presetId)));' in js
+    assert "if (n === 4) renderDataNote();" in js                                 # the preset may have changed since
+
+
+def test_the_maseminer_page_carries_the_general_form() -> None:
+    page = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", _read("maseminer.html")))
+    assert "Data processing" in page and "The provider’s data policy applies." in page
+    assert "through your own account, or through ours" in page and "the extracted text instead of images" in page
