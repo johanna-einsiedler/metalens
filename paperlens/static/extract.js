@@ -37,7 +37,7 @@ const stepEl = (n) => document.querySelector(`.acc-step[data-step="${n}"]`);
 function setNav(key) {
   document.querySelectorAll(".wf-step-nav").forEach((w) => w.classList.toggle("active", w.dataset.step === String(key)));
 }
-function openStep(n) { steps.forEach((s) => s.classList.toggle("open", +s.dataset.step === n)); setNav(n); }
+function openStep(n) { steps.forEach((s) => s.classList.toggle("open", +s.dataset.step === n)); setNav(n); if (n === 4) renderDataNote(); }
 function done(n) { stepEl(n).classList.add("done"); }
 function summary(n, t) { stepEl(n).querySelector(".acc-sum").textContent = t; }
 
@@ -219,11 +219,11 @@ function renderNoPay() {
     const k = $("#apikey"); if (k) { k.scrollIntoView({ block: "center" }); k.focus(); }
   };
 }
-// MASEMiner only: its presets are one model call per paper, which is what the notice describes
+// MASEMiner and, on Metalens, its presets: one model call per paper, which is what the notice describes
 // (a Metalens workflow may run several passes that each send something else).
 function renderDataNote() {
   const el = $("#data-note"); if (!el) return;
-  el.hidden = !isMaseminer();
+  el.hidden = !(isMaseminer() || (task === "workflow" && isMasemPreset(presetId)));
   if (el.hidden) return;
   const service = USE_CREDITS || USE_TRIAL;
   let provider = $("#provider").value;

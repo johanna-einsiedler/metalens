@@ -16,6 +16,7 @@
     .mm-card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
     .mm-card ul { margin: 0; padding-left: 16px; }
     .mm-card li { margin: 3px 0; line-height: 1.4; }
+    .mm-data { max-width: 860px; margin: 0 auto; }
     .mm-foot { color: var(--text-muted); font-size: 13px; text-align: center; margin: 30px 0 50px; }
     .mm-foot a { color: var(--text); }
   </style>
@@ -66,6 +67,17 @@
       </div>
     </div>
 
+    <!-- the general form of the upload step's notice (datanote.js), which names the case that applies -->
+    <div class="data-note mm-data" id="mm-data">
+      <b>Data processing</b>
+      <p><span id="mm-data-route">The PDF is uploaded to our server, converted into images and then sent to your chosen model
+        provider via API through your own account, or through ours if you use credits or the free paper. Models that
+        read text only receive the extracted text instead of images.</span>
+        The provider’s data policy applies. Policies differ between providers and account types, including how long
+        content is kept and whether it may be used for training. Check the current policy before upload; the upload
+        step links to it.</p>
+    </div>
+
     <p class="mm-foot">
       MASEMiner is a product surface of the open-source <a href="https://github.com/johanna-einsiedler/metalens" id="mm-parent">Metalens</a> extraction engine.<br/>
       If you prefer to keep PDFs on your local machine, you can <a href="https://github.com/johanna-einsiedler/metalens#run-maseminer-locally" id="mm-local">run MASEMiner locally</a>.
@@ -74,12 +86,19 @@
 
   <script type="module">
     import { mountChrome, getBrand } from "/static/chrome.js";
+    import { api } from "/static/api.js";
     mountChrome();
     getBrand().then((b) => {
       const links = b.links || {};
       const set = (id, href) => { const a = document.getElementById(id); if (a && href) a.href = href; };
       set("mm-local", links.run_locally); set("mm-metalens", links.parent); set("mm-parent", links.source);
     });
+    // the local app has no server of ours, and no credits
+    api.extractionConfig().then((c) => {
+      if (c && c.local_mode) document.getElementById("mm-data-route").textContent = "The PDF is converted into images on this computer "
+        + "and then sent to your chosen model provider via API through your own account. Models that read text only receive "
+        + "the extracted text instead of images. With a model that runs on this computer, the paper stays here.";
+    }).catch(() => {});
   </script>
 </body>
 </html>

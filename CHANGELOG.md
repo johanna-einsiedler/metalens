@@ -36,7 +36,8 @@ app (last release 1.1.0), which this engine replaces; its source is tagged `lega
 
 - The upload step shows a notice, "Data processing": the PDF is converted into images (or its text extracted) and sent
   to the model provider, through the user's own account or ours, and the provider's data policy applies, with a link
-  to it. It follows the provider, credits or an own key, "Send the paper as text", and the local app.
+  to it. It follows the provider, credits or an own key, "Send the paper as text", and the local app. On Metalens it shows for the MASEMiner presets.
+- The MASEMiner page (`/maseminer`) carries the same notice in general form.
 - The FAQ says when page images and when text is sent. The self-hosted note no longer says the PDF never leaves
   the machine for a server elsewhere on the network.
 
