@@ -78,7 +78,7 @@ def run() -> int:
     check("human-verified after 2/2, 50% agree",
           c["tier"] == "human_verified" and c["audited"] == 2 and c["audited_pct"] == 100.0
           and c["agreement"] == 0.5, str(c))
-    check("badge label reads sensibly", "agree" in c["label"], c["label"])
+    check("badge label reads sensibly", c["label"] == "Human-verified · 1 of 2 corrected", c["label"])
 
     # value-changing diff counts as disagreement (separate dataset, 1 record)
     doc2 = records.persist(conn, ingest(fixtures.MASEM_JSON), schema_id="masem@v3",

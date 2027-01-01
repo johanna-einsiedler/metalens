@@ -1447,12 +1447,13 @@ function renderPanel() {
     + (PROJECT   // already a dataset: nothing to save, so this simply opens its overview (audit report, dashboards, export, publishing)
         ? `<a class="btn btn-ghost" id="dlsave" href="/dataset?id=${encodeURIComponent(PROJECT)}" title="the dataset overview: audit report, dashboards, export, publishing — and finalising">Open dataset ↗</a>`
         : `<button class="btn btn-primary" id="dlsave" title="keep these papers as a dataset in your workspace; you can carry on reviewing afterwards">💾 Save</button>`)
-    + `<button class="btn btn-ghost" id="dljson" title="this paper">⬇ JSON</button>`
-    + (stagesSpec() ? "" : `<button class="btn btn-ghost" id="dlcsv" title="this paper">⬇ CSV</button>`)
-    // the whole dataset from here, so a coder never has to leave the review to take the work away
-    + (PROJECT && !PROJECT_MEMBERS ? `<details class="addmenu" id="dsdl"><summary class="btn btn-ghost" title="every paper of this dataset as one file">⬇ Dataset ▾</summary>`
-        + `<div class="addmenu-pop"><a href="#" data-dl="json-all">All papers · JSON</a><a href="#" data-dl="csv-all">All papers · CSV</a>`
-        + `<a href="#" data-dl="json-reviewed">Reviewed records only · JSON</a><a href="#" data-dl="csv-reviewed">Reviewed records only · CSV</a></div></details>` : "")
+    // every download behind one button: this paper, and the whole dataset from here, so a coder never has to leave the review to take the work away
+    + `<details class="addmenu addmenu-end" id="dlmenu"><summary class="btn btn-ghost" title="this paper, or every paper of the dataset, as a file">⬇ Download ▾</summary>`
+      + `<div class="addmenu-pop"><a href="#" id="dljson">This paper · JSON</a>`
+      + (stagesSpec() ? "" : `<a href="#" id="dlcsv">This paper · CSV</a>`)
+      + (PROJECT && !PROJECT_MEMBERS ? `<div id="dsdl"><a href="#" data-dl="json-all">All papers · JSON</a><a href="#" data-dl="csv-all">All papers · CSV</a>`
+        + `<a href="#" data-dl="json-reviewed">Reviewed records only · JSON</a><a href="#" data-dl="csv-reviewed">Reviewed records only · CSV</a></div>` : "")
+      + `</div></details>`
     + (stagesSpec() || CODER ? "" : `<button class="btn btn-ghost" id="addfinding" title="add a manual ${esc(VM.entries.label.toLowerCase())}">＋ ${esc(VM.entries.label)}</button>`)
     + (CODER ? "" : `<button class="btn btn-ghost" id="deldoc" title="delete this document + its PDF/pages">🗑</button>`) + `</span></div>`
     + readerBanner();
@@ -2786,9 +2787,10 @@ function cellText(cell) {
 
 function wirePanelHead() {
   const ct = $("#chaintoggle"); if (ct) ct.onclick = () => { CHAIN_OFF = !CHAIN_OFF; renderPanel(); };
-  const dj = $("#dljson"); if (dj) dj.onclick = downloadJSON;
-  const dc = $("#dlcsv"); if (dc) dc.onclick = downloadCSV;
-  document.querySelectorAll("#dsdl [data-dl]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); $("#dsdl").open = false; downloadDataset(a.dataset.dl); }));
+  const dlPick = (fn) => (e) => { e.preventDefault(); $("#dlmenu").open = false; fn(); };   // the Download menu: close it, then save the file
+  const dj = $("#dljson"); if (dj) dj.onclick = dlPick(downloadJSON);
+  const dc = $("#dlcsv"); if (dc) dc.onclick = dlPick(downloadCSV);
+  document.querySelectorAll("#dsdl [data-dl]").forEach((a) => (a.onclick = dlPick(() => downloadDataset(a.dataset.dl))));
   const save = $("#dlsave"); if (save && !PROJECT) save.onclick = doSave;
   syncJobWait();
   const af = $("#addfinding"); if (af) af.onclick = doAddFinding;

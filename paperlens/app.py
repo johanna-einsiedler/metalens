@@ -1,18 +1,31 @@
-"""FastAPI read path for the Phase 1 record spine.
+"""The web application: every page and every `/api/...` endpoint of Metalens and MASEMiner.
 
-Endpoints:
-  POST /api/ingest               -- canonical JSON -> normalized records (returns ids)
-  GET  /api/papers/lookup?doi=   -- paper coverage / passport (plan §3.5)
-  GET  /api/papers/{id}/records  -- the normalized records for a paper
+One FastAPI app serves both products; the Host header picks the brand (`brands.py`). This file
+only routes: each endpoint checks who is asking (`current_principal`: an account, or an anonymous
+browser session), calls the module that does the work, and shapes the answer. The sections, in
+order (search for the `# ── name` rules):
 
-Browser-side API keys and the anonymous flow are preserved: requests are scoped
-by current_principal(), which is anonymous (session-id) in Phase 1.
+  pages                     the static HTML pages, and redirects for retired addresses
+  artifacts                 page images and PDFs, served to their owner only
+  extraction and documents  upload, extract, read, edit; the coder's marks
+  datasets, releases        saved collections of papers and their frozen, citable copies
+  vocabularies, derived     harmonised columns; a workflow's drafted units
+  workflows                 the declared process behind a dataset, and its runs
+  dashboards, views         charts over a dataset or a release
+  catalog                   search across the public datasets
+  verification, coders      review events, the credibility badge, who may code
+  accounts                  sign-in, API keys, credits
+  presets, projects, chains the method inventory, a workflow's instances, pass outputs
+
+Browser-side API keys and the anonymous flow work throughout: nothing here requires an account
+unless the endpoint says so.
 """
 from __future__ import annotations
 
-from typing import Any, Generator
+from typing import Any, AsyncIterator, Generator
 
 import base64
+import contextlib
 import json
 import dataclasses
 import hashlib
@@ -36,10 +49,8 @@ from .principal import Principal
 
 _SESSION_COOKIE = "pl_session"
 
-app = FastAPI(title="PaperLens record spine", version="0.1.0")
 
 
-@app.on_event("startup")
 def _migrate_on_startup() -> None:
     """Apply the idempotent schema (schema.sql via init_db) when the app boots, so a deploy
     is self-migrating even if the platform's release_command didn't run. Best-effort: a
@@ -64,9 +75,15 @@ def _migrate_on_startup() -> None:
         logging.getLogger("paperlens").warning("db pool did not fill at startup: %s", exc)
 
 
-@app.on_event("shutdown")
-def _close_pool_on_shutdown() -> None:
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Start-up (migrate, fill the connection pool) and shut-down (close the pool)."""
+    _migrate_on_startup()
+    yield
     records.close_pool()
+
+
+app = FastAPI(title="Metalens", version="2.0.0", lifespan=_lifespan)
 
 # ── beta gate ────────────────────────────────────────────────────────────────
 # A single shared-password HTTP Basic Auth in front of the WHOLE site (beta
@@ -294,10 +311,19 @@ def derived_page() -> FileResponse:
     return _page("derived.html")
 
 
+@app.get("/methods")
+def methods_page() -> FileResponse:
+    """Public: the methods — one card per documented preset: what it extracts, how it was
+    tested, how to cite it. The one inventory of both products."""
+    return _page("methods.html")
+
+
 @app.get("/workflows")
-def workflows_page() -> FileResponse:
-    """The workflow inventory: one card per curated workflow."""
-    return _page("workflows.html")
+@app.get("/presets")
+def old_inventories() -> RedirectResponse:
+    """The Workflows and Presets inventories became the Methods page; links and citations to
+    the old addresses land there."""
+    return RedirectResponse("/methods", status_code=307)
 
 
 @app.get("/workflow")
@@ -310,17 +336,6 @@ def workflow_page() -> FileResponse:
 def workflow_editor_page() -> FileResponse:
     """The editor: a new workflow, one of the user's own (?id=), or a bundled one to copy."""
     return _page("workflow_editor.html")
-
-
-@app.get("/presets")
-def presets_page(b: brands.Brand = Depends(brand)):
-    """Public: the preset inventory — one card per curated preset (what it extracts, how it was
-    verified, how to cite it, what was built with it). A product whose menu has no Presets entry
-    (Metalens) shows the inventory as a section of its Workflows page: the old address leads there."""
-    hrefs = {h for h, _ in b.nav_shared}
-    if "/presets" not in hrefs and "/workflows" in hrefs:
-        return RedirectResponse("/workflows#presets", status_code=307)
-    return _page("presets.html")
 
 
 @app.get("/preset")
@@ -342,6 +357,12 @@ def dashboard_page() -> FileResponse:
     """A dashboard over a dataset's analysis table: D3 blocks whose every mark traces back to
     its paper, extraction, verification status and evidence quote."""
     return _page("dashboard.html")
+
+
+@app.get("/validation")
+def validation_page() -> FileResponse:
+    """Public: the test results of the documented methods on one page, with their limits."""
+    return _page("validation.html")
 
 
 @app.get("/about")
@@ -1073,7 +1094,7 @@ def delete_my_paper(sha: str, db=Depends(get_db),
     return {"deleted": n}
 
 
-# ── datasets (Phase 2) ────────────────────────────────────────────────────────
+# ── datasets ─────────────────────────────────────────────────────────────────
 
 class DatasetCreate(BaseModel):
     title: str
@@ -3773,7 +3794,7 @@ def publish_dataset(dataset_id: str, body: PublishBody | None = None, db=Depends
     return _publish_dataset(db, dataset_id, who, body.target if body else "github+metalens", body.release if body else None)
 
 
-# ── views: the observatory as data (Phase 4) ──────────────────────────────────
+# ── views: a saved chart over a dataset ────────────────────────────────────────
 
 class ViewCreate(BaseModel):
     title: str
@@ -3929,7 +3950,7 @@ def aggregate(body: AggregateBody, db=Depends(get_db)) -> dict:
                              measure=body.measure, value_field=body.value_field)
 
 
-# ── verification / credibility (Phase 3) ──────────────────────────────────────
+# ── verification / credibility ───────────────────────────────────────────────
 
 class VerifyBody(BaseModel):
     status: str = "verified"               # verified | flagged | unverified | noted (a note alone)
@@ -4087,7 +4108,7 @@ def dataset_coder_remove(dataset_id: str, user_id: str, db=Depends(get_db), who:
     return coders.remove(db, dataset_id, user_id)
 
 
-# ── accounts (Phase 2b) ───────────────────────────────────────────────────────
+# ── accounts ─────────────────────────────────────────────────────────────────
 
 class Credentials(BaseModel):
     email: str

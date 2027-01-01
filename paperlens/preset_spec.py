@@ -68,7 +68,7 @@ IDENTITY_FIELDS = (
 _ALLOWED_KEYS = {
     "root": {"format", "id", "version", "meta", "prompt", "paper", "entries", "confidence", "display", "card"},
     "meta": {"title", "tagline", "description", "mode", "hidden", "brands", "source_url", "update",
-             "authors", "keywords", "license", "related", "evaluated_with", "workflow", "part_of"},
+             "authors", "keywords", "license", "related", "evaluated_with", "workflow", "part_of", "tested"},
     "prompt": {"file", "text", "params", "generate"},
     "param": {"type", "label", "help", "default", "columns", "numbered", "empty", "block"},
     "paper": {"fields"},
@@ -441,6 +441,10 @@ def validate(spec: dict) -> tuple[list[str], list[str]]:
             E("$.meta.mode must be 'extraction' or 'summarize'")
         if not isinstance(meta.get("hidden", False), bool):
             E("$.meta.hidden must be a boolean")
+        # one sentence on how the method was tested and what came out, shown on its tile and at
+        # the top of its page; absent = "not yet tested". The detail is the card's Verification.
+        if not isinstance(meta.get("tested", ""), str):
+            E("$.meta.tested must be a string")
         # which product surfaces list the preset; empty / absent = every brand
         brands = meta.get("brands", [])
         if not (isinstance(brands, list) and all(isinstance(b, str) and b for b in brands)):

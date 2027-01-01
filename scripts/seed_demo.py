@@ -97,7 +97,7 @@ def main() -> None:
     print(f"  -> doc {ex['document_id'][:8]}: {ex['n_records']} record, "
           f"{ex['n_pages']} pages, {ex['n_highlights']} highlight(s)")
 
-    # 4) a dataset (Phase 2) + a saved observatory view (Phase 4) over it
+    # 4) a dataset + a saved view over it
     ds = records.create_dataset(conn, title="Forest-plot demo dataset",
                                 schema_id="forestplot@v1", session_id="demo-session",
                                 visibility="public")
@@ -110,7 +110,7 @@ def main() -> None:
                                visibility="public",
                                viz_config={"kind": "bar", "group_by": "design", "measure": "count"})
     cred = records.dataset_credibility(conn, ds["id"])
-    print(f"• dataset {ds['id'][:8]} + observatory view {view['id'][:8]} "
+    print(f"• dataset {ds['id'][:8]} + saved view {view['id'][:8]} "
           f"(badge: {cred['label']})")
     conn.close()
 
@@ -128,8 +128,8 @@ def main() -> None:
     print(f"\n  Open a rendered page image in the browser:")
     print(f"    {base}/artifacts/{ex['page_image_keys'][0]}")
     print(f"\n  Phase 2-4 surfaces:")
-    print(f"    {base}/observatory                              # saved view -> live chart")
-    print(f"    {base}/                                         # viewer (verify/flag records)")
+    print(f"    {base}/workspace                                # review the extracted paper (verify / flag); needs the")
+    print("                                                    # browser's localStorage paperlens_sid set to 'demo-session'")
     print(f"    curl '{base}/api/datasets/{ds['id']}'   # dataset + computed credibility badge")
     print(f"    curl '{base}/api/views/{view['id']}/data'  # the view, recomputed on read")
     print("=" * 70)

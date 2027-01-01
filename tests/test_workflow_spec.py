@@ -263,13 +263,14 @@ def test_the_bundled_workflows_validate_and_the_sibling_card_is_inlined() -> Non
     assert [s["id"] for s in all_wf["masem"]["steps"]] == ["extract", "contract", "review", "release"]
 
 
-def test_the_workflows_page_lists_four_and_a_workflow_off_it_keeps_its_card() -> None:
-    """The public Workflows page: the current GenAI-at-work chain, the two MASEMiner workflows and
-    the economics one. A workflow leaves the page in its file (``meta.hidden``) and keeps its id,
+def test_the_listed_workflows_and_a_workflow_off_the_list_keeps_its_card() -> None:
+    """The listed workflows: the two MASEMiner workflows and the economics one. The GenAI-at-work
+    chain is parked (``brands.PARKED``): on no brand's lists, still loaded and resolved by id. A workflow leaves the page in its file (``meta.hidden``) and keeps its id,
     its contract and its card, so a project declared on it runs on. The economics workflows carry
     what the ``robustness*`` ones held; those ids are gone."""
     from paperlens import brands, workflow_cards
-    assert sorted(workflow_cards.listed(brands.METALENS)) == ["econ-chain", "genai-work-chain", "masem", "masem-indirect"]
+    assert sorted(workflow_cards.listed(brands.METALENS)) == ["econ-chain", "masem", "masem-indirect"]
+    assert "genai-work-chain" in workflow_cards.listed() and workflows.get_workflow("genai-work-chain") is not None
     assert sorted(workflow_cards.listed(brands.MASEMINER)) == ["masem", "masem-indirect"]
     all_wf = workflows.load_all()
     for wid in ("genai-work", "econ", "econ-regressions", "econ-claims"):          # off the page, documented and resolved by id

@@ -178,7 +178,7 @@ def test_api_cards_releases_and_the_catalogue_filter(monkeypatch) -> None:
     assert "zenodo" not in card and card["prompt"] and card["card_md"].startswith("## Introduction")
     assert "zenodo" not in c.get("/api/presets/cards").json()          # the moderator's facts stay off the public list
     assert any(m["verification"] and m["model"].startswith("gpt-5.6") and m["mode"] == "extraction" for m in card["models"])
-    assert c.get("/presets").status_code == 200 and "pr-tiles" in c.get("/presets").text
+    assert c.get("/presets").status_code == 200 and "method-tiles" in c.get("/presets").text   # the old address lands on Methods
     assert c.get("/preset?id=masem-direct").status_code == 200
     # releases are a moderator's act
     sess = f"pc-api-{uuid.uuid4().hex[:6]}"; mine = {"X-Session-Id": sess}

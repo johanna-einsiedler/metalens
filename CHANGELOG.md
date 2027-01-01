@@ -8,6 +8,30 @@ published to PyPI as `maseminer` and deployed as the hosted Metalens / MASEMiner
 The first release of the new engine. Version numbers continue from the previous MASEMiner
 app (last release 1.1.0), which this engine replaces; its source is tagged `legacy-sqlite`.
 
+### A simpler site: Methods, Datasets, Extract
+
+- The menu has two entries and one button: **Methods**, **Datasets** and **Extract papers**. Dashboards are
+  reached from the Datasets page, Import from the workspace, About and the FAQ from the footer.
+- **Methods** (`/methods`) replaces the Presets and the Workflows pages, on Metalens and on MASEMiner. One tile
+  per method says whether it runs on your PDFs or takes results made elsewhere, and in one sentence how it was
+  tested (`meta.tested` in the preset file) or that it was not. `/presets` and `/workflows` redirect there. A
+  method's page puts "How it was tested" second and links to the step-by-step process behind it.
+- **How well it works** (`/validation`): the test results of all methods on one page, with what the tests do
+  not show.
+- The home page says what the tool does, shows the four steps and three test results, and
+  has two buttons: extract a paper, or open a dataset a person has checked. The explainer video is gone.
+- No page calls a method "tested" any more unless its tile says how.
+- A dataset's badge says what was found, not a percentage that reads as accuracy: "Human-verified · 3 of 120
+  corrected" instead of "Human-verified · 97% agree".
+- A dataset published without an author name is cited by its title; the citation no longer shows "[author]".
+- The GenAI-at-work methods and workflows are parked: `meta.brands: ["parked"]` takes them off every list
+  while their files, ids and existing datasets keep working. Putting `"metalens"` back lists them again.
+- A user's own workflows are listed in their workspace.
+- Review page: the three download buttons (JSON, CSV, Dataset) are one **Download** menu.
+- Removed files nothing loaded any more: `static/trace.js`, `store.js`, `viewer.{html,css,js}`, `figures.css`,
+  `landing.js`, and the old Presets and Workflows pages with the explainer video (about 9 MB).
+- Start-up and shut-down use FastAPI's lifespan handler (`on_event` is deprecated).
+
 ### MASEMiner says what is sent to the model provider
 
 - The upload step shows a notice, "Data processing": the PDF is converted into images (or its text extracted) and sent

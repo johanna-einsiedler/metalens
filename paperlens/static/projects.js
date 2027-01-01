@@ -22,6 +22,7 @@ async function init() {
   }
   renderDatasets(dsGrid, me);
   renderWorkflows(document.querySelector("#workflows"));
+  renderMyWorkflows();
   renderTasks(document.querySelector("#tasks"));
   renderCoded(document.querySelector("#coded"));
   renderPresets(preGrid, me);
@@ -97,6 +98,22 @@ function runState(run) {
   if (n) return `${esc(n.label || n.step)} · ${esc(n.phase || run.status)}${n.total != null && n.done != null ? ` (${n.done} of ${n.total})` : ""}`;
   const day = String(run.finished_at || run.created_at || "").slice(0, 10);
   return `last run ${esc(run.status)}${day ? ` · ${esc(day)}` : ""}`;
+}
+
+// The workflows this account composed in the editor (and the ones others shared with it): plain
+// tiles — name, the one sentence it was given, contract — with an Edit link on the owned ones.
+async function renderMyWorkflows() {
+  const sec = document.querySelector("#wf-mine-section"), grid = document.querySelector("#wf-mine");
+  if (!sec || !grid) return;
+  let list = [];
+  try { list = ((await api.workflows()).workflows || []).filter((w) => w.personal); } catch { return; }
+  if (!list.length) return;
+  sec.hidden = false;
+  grid.innerHTML = list.map((w) => `<div class="proj-tile-wrap"><a class="proj-tile" href="/workflow?id=${encodeURIComponent(w.id)}">
+      <div class="pt-title">${esc(w.title || w.id)}</div>
+      ${w.tagline ? `<div class="pt-meta">${esc(w.tagline)}</div>` : ""}
+      <div class="pt-meta"><code>${esc(w.contract || "")}</code> · v${esc(String(w.version || 1))} · <span class="pt-vis ${esc(w.visibility || "private")}">${esc(w.visibility || "private")}</span>${w.owned ? "" : " · shared with you"}</div></a>
+      ${w.owned ? `<a class="pt-del" href="/workflow-editor?id=${encodeURIComponent(w.id)}" title="edit">✎</a>` : ""}</div>`).join("");
 }
 
 async function renderWorkflows(grid) {

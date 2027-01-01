@@ -34,13 +34,18 @@
     <section class="ws-section" id="wf-section">
       <div class="ws-head">
         <h3>Projects</h3>
-        <span class="ws-btns"><a class="btn btn-ghost btn-sm" href="/workflows" title="what each workflow runs, its versions and how to cite it">Browse workflows</a>
+        <span class="ws-btns"><a class="btn btn-ghost btn-sm" href="/methods" title="what each method extracts, how it was tested and how to cite it">Browse methods</a>
           <a class="btn btn-ghost btn-sm ml-only" href="/workflow-editor" title="compose a workflow of your own">＋ New workflow</a>
           <button class="btn btn-primary btn-sm" id="wf-new" type="button">＋ New project</button></span>
       </div>
       <p class="muted ws-hint">A project runs a workflow over your papers: extraction or upload, checks, review tasks, a release. It links one dataset per preset and is owned by you; you add the people who review for it.</p>
       <div id="wf-newform" class="ds-card" hidden></div>
       <div id="workflows" class="proj-grid"></div>
+      <!-- the workflows this account composed in the editor, and ones shared with it -->
+      <div id="wf-mine-section" class="ml-only" hidden>
+        <p class="muted ws-hint" style="margin-top:14px">Workflows you made in the editor, and ones others shared. A project runs one of them like a built-in one.</p>
+        <div id="wf-mine" class="proj-grid"></div>
+      </div>
     </section>
 
     <section class="ws-section" id="coded-section" hidden>
@@ -64,7 +69,7 @@
     <section class="ws-section" id="curated" hidden>
       <div class="ws-head">
         <h3>Curated presets</h3>
-        <a class="btn btn-ghost btn-sm" href="/presets" title="the public inventory of these presets">The public inventory</a>
+        <a class="btn btn-ghost btn-sm" href="/methods" title="the public page of these presets">The public Methods page</a>
       </div>
       <p class="muted ws-hint">The documented presets of this server, which you moderate. Releases and DOIs are cut here; a preset's public card only presents them.</p>
       <div id="curated-list"></div>

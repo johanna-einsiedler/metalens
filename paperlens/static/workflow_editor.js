@@ -241,7 +241,7 @@ function render(errsByStep = {}, rootErrs = [], warns = []) {
     <div class="wf-actions" style="justify-content:flex-start;flex-wrap:wrap">
       <button class="btn btn-primary" id="we-save" ${LAST && !LAST.ok ? "disabled" : ""}>${owned ? "Save changes" : "Save as my workflow"}</button>
       ${owned ? '<button class="btn btn-ghost" id="we-del">Delete</button>' : ""}
-      <a class="btn btn-ghost" href="${LOADED ? `/workflow?id=${encodeURIComponent(ID)}` : "/workflows"}">Cancel</a>
+      <a class="btn btn-ghost" href="${LOADED ? `/workflow?id=${encodeURIComponent(ID)}` : "/projects#wf-section"}">Cancel</a>
       <span id="we-msg" class="muted" style="align-self:center"></span></div>`;
   wire();
   wireProposer();
@@ -382,7 +382,7 @@ async function save() {
 }
 async function doDelete() {
   if (!confirm("Delete this workflow? Projects that run it keep it; only an unused workflow can go.")) return;
-  try { await api.deleteWorkflow(ID); location.href = "/workflows"; } catch (e) { alert(e.message); }
+  try { await api.deleteWorkflow(ID); location.href = "/projects#wf-section"; } catch (e) { alert(e.message); }
 }
 
 // ── start ────────────────────────────────────────────────────────────────────

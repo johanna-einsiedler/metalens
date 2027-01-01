@@ -70,7 +70,8 @@ def test_each_part_is_a_cut_of_the_whole_contract_and_names_the_workflow_that_ma
     assert not any("confidence" in f for f in est["fields"])
     assert [c["key"] for c in allp["genai-work-estimates"]["entries"]["children"]] == ["arms", "outcomes", "results"]
     assert [c["key"] for c in allp["genai-work-design"]["entries"]["children"]] == ["arms"] and len(allp["genai-work-design"]["paper"]["fields"]) == 17
-    part_of = workflow_cards.by_preset(brands.METALENS)
+    part_of = workflow_cards.by_preset()                      # parked: no brand lists them, the files still say what they are part of
+    assert not set(PARTS) & set(workflow_cards.by_preset(brands.METALENS))
     assert all(part_of[pid] == [{"id": CHAIN, "title": "GenAI at work — Experiments"}] for pid in PARTS)
 
 
@@ -192,8 +193,7 @@ def test_the_picker_offers_the_parts_and_the_project_route_asks_for_a_login(monk
     conn = records.connect(); records.init_db(conn); conn.close()
     c, H = _client(f"pick-{uuid.uuid4().hex[:6]}")
     rows = {r["preset_id"]: r for r in c.get("/api/presets", headers=H).json()["presets"]}
-    for pid, passes_ in PARTS.items():
-        assert rows[pid]["mode"] == "import" and rows[pid]["runs"]["workflow"] == pid and rows[pid]["runs"]["calls"] == len(passes_)
+    assert not set(PARTS) & set(rows)                                                            # parked (brands.PARKED): the picker does not offer them
     assert "genai-work-extraction" not in rows and "register-tables" not in rows                # an import schema made elsewhere stays out of the picker
     assert "runs" not in rows["summarize"]
     masem = {r["preset_id"] for r in c.get("/api/presets", headers={**H, "host": "maseminer.metalens.tech"}).json()["presets"]}
@@ -202,7 +202,7 @@ def test_the_picker_offers_the_parts_and_the_project_route_asks_for_a_login(monk
     assert r.status_code == 401 and "Log in" in r.json()["detail"]                              # a run of several calls needs an account
     assert c.post("/api/presets/summarize/project", headers=H, json={}).status_code == 404
     cards = {x["id"]: x for x in c.get("/api/presets/cards").json()["cards"]}
-    assert all(cards[pid]["runs"]["calls"] == len(PARTS[pid]) and cards[pid]["workflows"][0]["id"] == CHAIN for pid in PARTS)
+    assert not set(PARTS) & set(cards)                                                           # nor does the inventory list them; a part's own page still opens
     assert cards["masem-direct"]["runs"] is None
     card = c.get("/api/presets/genai-work-estimates/card").json()
     assert [s["id"] for s in card["runs"]["steps"]] == ["exhibits", "estimands", "estimates", "document", "contract"] and card["prompt"] is None

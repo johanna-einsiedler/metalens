@@ -1,5 +1,7 @@
-// /preset?id=<curated preset> — the public card: introduction · how it extracts · fields ·
-// verification · versions and citation · used by · related work. The prose comes from the
+// /preset?id=<curated preset> — a method's public page: introduction · how it was tested ·
+// how it extracts · fields · versions and citation · used by · related work. The test comes
+// second because it is what a reader decides on; the steps of the workflow behind the method
+// are one link away ("step by step"), not a second page to understand first. The prose comes from the
 // preset's card markdown (level-2 sections), everything else is generated from the declaration
 // and the live database. Releases and DOIs are cut in the workspace (/projects, moderators only):
 // this page only presents them.
@@ -69,7 +71,7 @@ function render() {
   const elsewhere = c.mode === "import" && !c.runs;   // records made outside Metalens and imported; with `runs`, steps of a workflow make them here
   const badges = [
     latest ? `<span class="badge tier-human_verified">v${latest.number}${latest.doi ? ` · ${testDoi(latest.doi) ? "test " : ""}DOI ${esc(latest.doi)}` : ""}</span>` : `<span class="badge">unreleased</span>`,
-    elsewhere ? `<span class="badge">import schema</span>` : "",
+    elsewhere ? `<span class="badge" title="its records are made by a pipeline outside Metalens and imported here">for results made elsewhere</span>` : "",
     c.runs ? `<span class="badge" title="several steps make its records, each reading the paper once">${c.runs.calls} model call${c.runs.calls === 1 ? "" : "s"} per paper</span>` : "",
     c.hidden ? `<span class="badge" title="selected inside the MASEMiner builder, not from the extract picker">builder-only</span>` : "",
     `<code title="the content-addressed id of the current declaration">${esc(c.schema_id)}</code>`,
@@ -79,28 +81,28 @@ function render() {
   const kws = (c.keywords || []).length ? `<div class="ds-kws">${c.keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join("")}</div>` : "";
   const useHref = elsewhere ? "/import" : `/extract?preset=${encodeURIComponent(c.hidden && c.id === "masem-indirect" ? "masem-direct" : c.id)}`;
   const actions = [
-    elsewhere ? `<a class="btn btn-primary btn-sm" href="${useHref}">Import into this schema</a>` : `<a class="btn btn-primary btn-sm" href="${useHref}">Use this preset</a>`,
+    elsewhere ? `<a class="btn btn-primary btn-sm" href="${useHref}">Import results in this shape</a>` : `<a class="btn btn-primary btn-sm" href="${useHref}">Extract with this method</a>`,
     ME && ME.email ? `<a class="btn btn-ghost btn-sm" href="/preset?id=${encodeURIComponent(c.id)}&edit=1">Duplicate as a personal preset</a>` : "",
     c.viewer && c.viewer.is_admin ? `<a class="btn btn-ghost btn-sm" href="/projects#curated" title="releases and DOIs are cut in your workspace">Manage releases</a>` : "",
   ].filter(Boolean).join("");
   const relatedMd = (sections["related-work"] || {}).body || "";
   const relatedHtml = md(relatedMd) + relatedRest(c, relatedMd);
-  const toc = [["introduction", "Introduction"], ["how", "How it extracts"], ...(iface ? [["interface", "Validation interface"]] : []), ["fields", "Fields"], ["verification", "Verification"],
+  const toc = [["introduction", "Introduction"], ["verification", "How it was tested"], ["how", "How it extracts"], ...(iface ? [["interface", "Validation interface"]] : []), ["fields", "Fields"],
                ["versions", "Versions and citation"], ["used-by", "Used by"], ["models", "Models"], ...(relatedHtml ? [["related", "Related work"]] : [])]
     .map(([a, t]) => `<a href="#${a}">${t}</a>`).join("");
 
   body.innerHTML = `
     <div class="ds-head"><div><h1>${esc(c.title)}</h1>${c.tagline ? `<p class="lede">${esc(c.tagline)}</p>` : ""}
-      ${(c.workflows || []).length ? `<p class="pc-partof ml-only">An extraction preset, part of the workflow${c.workflows.length === 1 ? "" : "s"} ${c.workflows.map((w) => `<a href="/workflow?id=${encodeURIComponent(w.id)}">${esc(w.title || w.id)}</a>`).join(", ")}.</p>` : ""}
+      <p class="pc-tested${c.tested ? "" : " none"}">${c.tested ? `<b>Tested.</b> ${esc(c.tested)} <a href="#verification">The details</a>` : `Not yet tested. <a href="#verification">What is known</a>`}</p>
       ${authors ? `<p class="pc-authors">${authors}</p>` : ""}${kws}<div class="pc-badges">${badges}</div></div>
       <div class="pc-actions">${actions}</div></div>
     ${citeTop(c)}
     <nav class="pc-toc">${toc}</nav>
     <section id="introduction"><h2>Introduction</h2>${md((sections.introduction || {}).body) || `<p class="md">${esc(c.description || "")}</p>`}</section>
-    <section id="how"><h2>How it extracts</h2>${md((sections["how-it-extracts"] || {}).body)}${runsHtml(c)}${howGenerated(c)}</section>
-    ${iface ? `<section id="interface"><h2>${esc(iface.title)}</h2>${md(iface.body)}<p class="pc-use"><a class="btn btn-primary btn-sm" href="${useHref}">${elsewhere ? "Import into this schema" : "Use this preset"}</a></p></section>` : ""}
+    <section id="verification"><h2>How it was tested</h2>${stampHtml(c.stamp && c.stamp.stamp)}${md((sections.verification || {}).body)}${verificationLive(c)}${sections.limitations ? `<h3 class="pc-section-h">Limitations</h3>${md(sections.limitations.body)}` : ""}</section>
+    <section id="how"><h2>How it extracts</h2>${md((sections["how-it-extracts"] || {}).body)}${runsHtml(c)}${howGenerated(c)}${stepsLink(c)}</section>
+    ${iface ? `<section id="interface"><h2>${esc(iface.title)}</h2>${md(iface.body)}<p class="pc-use"><a class="btn btn-primary btn-sm" href="${useHref}">${elsewhere ? "Import results in this shape" : "Extract with this method"}</a></p></section>` : ""}
     <section id="fields"><h2>Fields</h2><p class="muted" style="margin:0 0 8px">Generated from the declaration (<code>${esc(c.schema_id)}</code>): every value this preset extracts, with its type, whether it is required, the evidence policy and the confidence group.</p>${renderFieldDocs(c.fields_doc)}${schemaFold(c)}</section>
-    <section id="verification"><h2>Verification</h2>${stampHtml(c.stamp && c.stamp.stamp)}${md((sections.verification || {}).body)}${verificationLive(c)}${sections.limitations ? `<h3 class="pc-section-h">Limitations</h3>${md(sections.limitations.body)}` : ""}</section>
     <section id="versions"><h2>Versions and citation</h2>${versions(c)}${sections.changelog ? `<h3 class="pc-section-h">Changelog</h3>${md(sections.changelog.body)}` : ""}</section>
     <section id="used-by"><h2>Used by</h2>${usedBy(c)}</section>
     <section id="models"><h2>Models</h2>${models(c)}</section>
@@ -123,6 +125,14 @@ function render() {
   mountRuns(c);
   const copy = $("#pc-cite-copy");
   if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText($("#pc-cite-text").textContent); copy.textContent = "Copied"; } catch { /* clipboard blocked */ } };
+}
+
+// Where the whole process is drawn: the extraction, the checks that follow, the review before a
+// release. One line per listed workflow the method is a part of (`c.workflows`).
+function stepsLink(c) {
+  const ws = c.workflows || [];
+  if (!ws.length) return "";
+  return `<p class="pc-steps ml-only">The whole process step by step — extraction, checks, review, release: ${ws.map((w) => `<a href="/workflow?id=${encodeURIComponent(w.id)}">${esc(w.title || w.id)}</a>`).join(", ")}.</p>`;
 }
 
 // The steps a preset runs (a preset a workflow makes: `c.runs`), in order, each a fold that

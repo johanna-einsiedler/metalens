@@ -636,7 +636,7 @@ async function renderNext() {
           : avail.length ? `<span class="muted">A workflow adds checks, a review and releases, and can link this dataset to datasets of other presets over the same papers.</span>
               ${avail.map((a, i) => `<div class="ds-next-wf"><button type="button" class="btn btn-ghost btn-sm" data-join="${i}">Add to ${esc(a.title || a.id)}</button>
                 <span class="muted">${a.role ? `as its ${esc(roleLabel(a, a.role))} side; you link ${(a.roles || []).filter((r) => r.role !== a.role).map((r) => esc(r.label || r.role)).join(", ") || "the other sides"} next` : "it runs on this dataset"}</span></div>`).join("")}`
-          : `<span class="muted">No workflow uses this dataset's preset yet. <a href="/workflows">See the workflows</a>.</span>`}
+          : `<span class="muted">No workflow uses this dataset's preset yet. <a href="/methods">See the methods</a>.</span>`}
       </div></div></div>`;
   $("#ds-next-x").onclick = () => { host.innerHTML = ""; const u = new URL(location.href); u.searchParams.delete("imported"); history.replaceState(null, "", u); };
   host.querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => joinWorkflow(avail[+b.dataset.join], b)));
@@ -1527,6 +1527,17 @@ function publishingCard() {
   </div>`;
 }
 
+// The suggested citation under another attribution. The server writes "Author (year). Title
+// (version n) [Data set]. Metalens. url", or, with no citation name on record, the title first:
+// "Title (version n) [Data set]. (year). Metalens. url" (records.dataset_citation). `who` empty
+// gives the second form; a citation in neither form is returned as it is.
+function citeAs(cite, who) {
+  const m = cite.match(/^(?:.+?) \((\d{4})\)\. (.+ \[Data set\])\. (.*)$/) || cite.match(/^()(.+ \[Data set\])\. \((\d{4})\)\. (.*)$/);
+  if (!m) return cite;
+  const [year, what, rest] = m.length === 4 ? [m[1], m[2], m[3]] : [m[3], m[2], m[4]];
+  return who ? `${who} (${year}). ${what}. ${rest}` : `${what}. (${year}). ${rest}`;
+}
+
 function wirePublishing() {
   const copy = $("#ds-cite-copy");
   if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText($("#ds-cite-text").textContent); copy.textContent = "Copied"; } catch { /* clipboard blocked */ } };
@@ -1535,7 +1546,7 @@ function wirePublishing() {
   $("#pd-preview").onclick = () => { const b = $("#pd-previewbox"); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = renderMarkdown($("#pd-readme").value || "*nothing yet*"); };
   document.querySelectorAll('input[name="pd-attr"]').forEach((r) => (r.onchange = () => {
     // the suggested citation depends on the attribution: refresh it unless hand-edited
-    if (!OV.citation_custom) $("#pd-cite").value = (OV.citation_suggested || "").replace(/^(Anonymous|[^(]+)\s\(/, (r.value === "anonymous" ? "Anonymous" : (OV.owner_citation_name || "[author]")) + " (");
+    if (!OV.citation_custom) $("#pd-cite").value = citeAs(OV.citation_suggested || "", r.value === "anonymous" ? "Anonymous" : (OV.owner_citation_name || ""));
   }));
   save.onclick = async () => {
     save.disabled = true; $("#pd-status").textContent = "saving…";

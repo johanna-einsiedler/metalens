@@ -1379,7 +1379,10 @@ def _badge_label(tier: str, total: int, audited: int, agreed: int, *, sample: di
         return "AI-only · checks passed" if checks else "AI-only"
     agree = _pct(agreed, audited)
     if tier == "human_verified":
-        return f"Human-verified · {agree}% agree"
+        # counts, not "N% agree": a low agreement here means people corrected the model's
+        # values, which is the point of the review, and read as poor data on the catalogue
+        changed = audited - agreed
+        return f"Human-verified · {changed} of {audited} corrected" if changed else "Human-verified · none corrected"
     if sample and sample.get("checked"):
         if sample.get("pending"):
             return f"Sampled {sample['checked']} of {sample['drawn']} · {_pct(sample['checked'] - sample['disagreed'], sample['checked'])}% agree"
@@ -1403,7 +1406,8 @@ def _badge_label_long(tier: str, total: int, audited: int, agreed: int, *, sampl
     if tier == "ai_only":
         parts.append("No record was reviewed by a person.")
     elif tier == "human_verified":
-        parts.append(f"Every record was reviewed by a person; {_pct(agreed, audited)}% agreed with the extraction.")
+        parts.append(f"Every record was reviewed by a person; {audited - agreed} of {audited} were corrected or flagged, "
+                     f"the other {agreed} ({_pct(agreed, audited)}%) stand as the model extracted them.")
     else:
         parts.append(f"Overall {_pct(audited, total)}% of records audited · {_pct(agreed, audited)}% agree"
                      + ("" if sample and sample.get("drawn") else ", audited at the reviewer's choice, not a random sample") + ".")
@@ -2124,12 +2128,16 @@ def dataset_citation(*, title: str | None, slug: str | None, dataset_id: str, au
     platform, and the published location — the GitHub copy once it exists, else this
     server's page. Editable by the owner; regenerated when nothing custom is set."""
     import datetime as _dt
-    who = "Anonymous" if anonymous else (author or "[author]")
     from . import brands
     base = brands.public_url()
     where = url or f"{base}/dataset?id={dataset_id}"
-    return (f"{who} ({year or _dt.date.today().year}). {title or slug or 'Untitled dataset'} "
-            f"(version {version}) [Data set]. Metalens. {where}")
+    what = f"{title or slug or 'Untitled dataset'} (version {version}) [Data set]"
+    year = year or _dt.date.today().year
+    if not anonymous and not author:
+        # no citation name on record (a dataset that lives only in the datasets repository has
+        # no owner): the title leads, as a work without an author is cited, never a placeholder
+        return f"{what}. ({year}). Metalens. {where}"
+    return f"{'Anonymous' if anonymous else author} ({year}). {what}. Metalens. {where}"
 
 
 def set_companion(conn: psycopg.Connection, dataset_id: str, companion_id: str | None) -> None:

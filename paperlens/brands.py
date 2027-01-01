@@ -44,6 +44,12 @@ class Brand:
         return d
 
 
+# A preset or workflow tagged ``"brands": ["parked"]`` is on no product's lists: no brand has
+# this id, so ``shows_preset`` is false everywhere. Its files still load, so datasets and
+# projects made with it keep working and its page opens by its link. The GenAI-at-work chain
+# is parked this way; to bring something back, put "metalens" in its ``meta.brands`` again.
+PARKED = "parked"
+
 _PARENT = "\x00parent"      # a placeholder the serializer swaps for the live public URL
 
 
@@ -58,8 +64,11 @@ METALENS = Brand(
     tagline="AI-assisted data extraction from research papers, with human review.",
     logo="/static/logo.svg", landing="landing.html",
     credit_label="Metalens credits",
-    nav_shared=(("/dashboards", "Dashboards"), ("/catalog", "Data Catalogue"), ("/workflows", "Workflows")),   # the presets are a section of the Workflows page
-    nav_personal=(("/extract", "Process papers"), ("/import", "Import"), ("/workspace", "Data review")),
+    # Two things to read and one thing to do. Dashboards are reached from Datasets, importing
+    # from the extract page, the review screen from a dataset's paper. A single personal entry
+    # is drawn as the header's button (static/chrome.js).
+    nav_shared=(("/methods", "Methods"), ("/catalog", "Datasets")),
+    nav_personal=(("/extract", "Extract papers"),),
     links={"source": "https://github.com/johanna-einsiedler/metalens"},
 )
 
@@ -70,7 +79,7 @@ MASEMINER = Brand(
     logo="/static/maseminer-mark.svg", landing="maseminer.html",
     default_preset="masem-direct",
     credit_label="MASEMiner credits",
-    nav_shared=(("/presets", "Presets"),),          # the two MASEMiner cards: how they extract, how they were validated
+    nav_shared=(("/methods", "Methods"),),          # the two MASEMiner cards: how they extract, how they were validated
     nav_personal=(("/extract", "Extract"), ("/import", "Import"), ("/workspace", "Review")),
     links={"source": "https://github.com/johanna-einsiedler/metalens",
            "run_locally": "https://github.com/johanna-einsiedler/metalens#run-maseminer-locally",

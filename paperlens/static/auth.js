@@ -13,8 +13,9 @@ export async function mountAccount(sel = "#account") {
   const nav = document.querySelector(".topbar nav.nav-personal") || document.querySelector(".topbar nav");
   if (nav && me && me.email && !nav.querySelector("#nav-mydata")) {
     // signed in: the workspace is the one entry point (it starts extractions and imports and
-    // opens the review), so the three task links of the anonymous header make way for it
-    nav.querySelectorAll("a").forEach((x) => x.remove());
+    // opens the review), so a row of task links (MASEMiner) makes way for it; the single
+    // "Extract papers" button (Metalens) stays, with the workspace beside it
+    nav.querySelectorAll("a:not(.nav-cta)").forEach((x) => x.remove());
     const a = document.createElement("a");
     a.id = "nav-mydata"; a.href = "/projects"; a.textContent = "My Workspace";
     nav.appendChild(a);
@@ -25,14 +26,13 @@ export async function mountAccount(sel = "#account") {
   const mine = (["/projects", "/dataset", "/extract", "/import", "/workspace", "/dashboard", "/compose"].some((p) => path.startsWith(p)) || editing)
     && !!(me && me.email);
   const links = [...document.querySelectorAll(".topbar nav a")];
-  const presetsLink = links.some((a) => a.getAttribute("href") === "/presets");   // a product whose menu keeps a Presets entry
   links.forEach((a) => {
     const href = a.getAttribute("href");
     if (!href) return;
     if (a.id === "nav-mydata") { if (mine) a.classList.add("active"); }
     else if (href === path) a.classList.add("active");
-    else if (href === "/presets" && path === "/preset" && !editing) a.classList.add("active");   // a card is part of the inventory
-    else if (href === "/workflows" && (path === "/workflow" || (!presetsLink && path === "/preset" && !editing))) a.classList.add("active");   // so is a workflow's card; without a Presets entry the presets live under Workflows
+    else if (href === "/methods" && (path === "/workflow" || path === "/validation" || (path === "/preset" && !editing))) a.classList.add("active");   // a method's page, its steps and the test results belong to Methods
+    else if (href === "/catalog" && (path === "/dashboards" || ((path === "/dataset" || path === "/dashboard") && !mine))) a.classList.add("active");    // a public dataset and the dashboards belong to Datasets
   });
   if (me && me.email) {
     // show the signed-in identity (links to account settings) + logout

@@ -56,8 +56,9 @@ def test_every_registered_check_lists_what_it_looks_at() -> None:
 
 def test_a_preset_names_the_listed_workflows_it_is_part_of() -> None:
     _skip()
+    assert workflow_cards.by_preset()["genai-work-extraction"] == [{"id": "genai-work-chain", "title": "GenAI at work — Experiments"}]
     part = workflow_cards.by_preset(brands.METALENS)
-    assert part["genai-work-extraction"] == [{"id": "genai-work-chain", "title": "GenAI at work — Experiments"}]
+    assert "genai-work-extraction" not in part                                            # parked: named by its files, listed on no brand
     shown = set(workflow_cards.listed(brands.METALENS))
     assert part and all(w["id"] in shown for ws_ in part.values() for w in ws_)           # a hidden workflow is never named
     assert all(len({w["id"] for w in ws_}) == len(ws_) for ws_ in part.values())           # and none twice, however many of its steps run the preset
@@ -67,11 +68,8 @@ def test_a_preset_names_the_listed_workflows_it_is_part_of() -> None:
     assert all(x["workflows"] == part[x["id"]] and x["workflows"] for x in cards.values())  # every preset with a card is part of a listed workflow
     assert c.get("/api/presets/econ-regression-tables/card").json()["workflows"] == part["econ-regression-tables"]
     static = os.path.join(_ROOT, "paperlens", "static")
-    tiles = open(os.path.join(static, "preset_tiles.js"), encoding="utf-8").read()
     page = open(os.path.join(static, "preset_card.js"), encoding="utf-8").read()
-    assert "Part of the workflow" in tiles and "ml-only" in tiles                         # said on every tile, on Metalens only: MASEMiner has no Workflows page
-    assert "part of the workflow" in page and "ml-only" in page
-    assert "one part of a workflow" in c.get("/workflows").text
+    assert "stepsLink" in page and "/workflow?id=" in page                                # a method's page links to the process it is a step of
 
 
 def test_a_chain_step_is_explained_with_its_prompts_and_its_python() -> None:
@@ -159,17 +157,19 @@ def test_the_endpoint_answers_for_the_workflows_the_card_answers_for() -> None:
     assert other.get(f"/api/workflows/{wid}/steps/plaus").status_code == 404 and c.get(f"/api/workflows/{wid}/steps/plaus").status_code == 404
 
 
-def test_metalens_shows_the_presets_under_the_workflows_and_maseminer_keeps_its_page(monkeypatch) -> None:
+def test_presets_and_workflows_are_one_methods_page_on_both_brands(monkeypatch) -> None:
     monkeypatch.delenv("PAPERLENS_BRAND", raising=False)
     monkeypatch.delenv("PAPERLENS_BASIC_PASSWORD", raising=False)
     c = _client()
-    r = c.get("/presets", follow_redirects=False)
-    assert r.status_code == 307 and r.headers["location"] == "/workflows#presets"
-    page = c.get("/workflows").text
-    assert 'id="presets"' in page and "Extraction Presets" in page and 'id="pr-tiles"' in page
-    m = c.get("/presets", headers={"host": "maseminer.metalens.tech"}, follow_redirects=False)
-    assert m.status_code == 200 and 'id="pr-tiles"' in m.text
-    assert [n["href"] for n in c.get("/api/brand", headers={"host": "maseminer.metalens.tech"}).json()["nav_shared"]] == ["/presets"]
+    for old in ("/presets", "/workflows"):                                                     # the two old pages: links to them still arrive
+        r = c.get(old, follow_redirects=False)
+        assert r.status_code == 307 and r.headers["location"] == "/methods"
+    page = c.get("/methods").text
+    assert 'id="method-tiles"' in page and ">Methods</h2>" in page
+    m = c.get("/methods", headers={"host": "maseminer.metalens.tech"})
+    assert m.status_code == 200 and 'id="method-tiles"' in m.text
+    assert [n["href"] for n in c.get("/api/brand", headers={"host": "maseminer.metalens.tech"}).json()["nav_shared"]] == ["/methods"]
+    assert "How well it works" in c.get("/validation").text                                              # the accuracy page the tiles point to
     js = open(os.path.join(_ROOT, "paperlens", "static", "workflow.js"), encoding="utf-8").read()
     assert "workflowStepDoc" in js and "wc-steps" not in js                                   # the page explains a step on a click; the long list is gone
     doc = open(os.path.join(_ROOT, "paperlens", "static", "step_doc.js"), encoding="utf-8").read()   # a step explained: shared with a preset's page

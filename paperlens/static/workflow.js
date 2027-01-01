@@ -165,7 +165,7 @@ function render() {
   body.innerHTML = `
     <div class="ds-head"><div><h1>${esc(c.title)}</h1>${c.tagline ? `<p class="lede">${esc(c.tagline)}</p>` : ""}
       ${authors ? `<p class="pc-authors">${authors}</p>` : ""}${kws}<div class="pc-badges">${badges}</div></div>
-      <div class="pc-actions"><a class="btn btn-ghost btn-sm" href="/workflows">All workflows</a>${c.personal
+      <div class="pc-actions"><a class="btn btn-ghost btn-sm" href="/methods">All methods</a>${c.personal
         ? `${c.owned ? `<a class="btn btn-ghost btn-sm" href="/workflow-editor?id=${encodeURIComponent(c.id)}">Edit</a>` : `<a class="btn btn-ghost btn-sm ml-only" href="/workflow-editor?id=${encodeURIComponent(c.id)}">Copy</a>`}<button type="button" class="btn btn-primary btn-sm" id="wc-project">New project with it</button>`
         : `<a class="btn btn-ghost btn-sm ml-only" href="/workflow-editor?id=${encodeURIComponent(c.id)}" title="a workflow of your own with these steps">Copy to edit</a>`}</div></div>
     ${c.personal ? `<p class="muted" style="font-size:12.5px;margin:0 0 10px">${c.owned ? "Your workflow" : "A workflow someone shared"} · <code>${esc(c.contract)}</code> · v${esc(String(c.version || 1))} · ${esc(c.visibility || "private")}${c.updated_at ? ` · saved ${esc(day(c.updated_at))}` : ""}. A project pins this contract; a run keeps the document it ran.</p>` : ""}
